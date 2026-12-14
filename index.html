@@ -106,7 +106,7 @@
          * - linkUrl: 點擊卡片後另開新分頁前往的網址
          * - duration: 右下角影片時間長度 (例如 "08:12")
          * - tag: 左上角亮黃色或深色小標籤 (例如 "AI 情報"、"EP01")
-         * - tagStyle: 標籤顏色樣式，可填 "yellow" (亮黃色) 或 "dark" (深色)
+         * - tagStyle: 標籤顏色樣式，可填 "yellow" (亮黃色) 或 "blue" (藍色)
          * - status: 發布狀態 (例如 "已發布")
          * - views: 觀看次數或簡短說明 (例如 "1,386 次觀看")
          * - watched: 預設是否已觀看 (true / false，使用者也可在網頁上點擊切換)
@@ -632,7 +632,9 @@
                     const isWatched = Boolean(watchedState[video.id]);
                     const tagColorClass = video.tagStyle === 'dark'
                         ? 'bg-stone-900/90 text-white'
-                        : 'bg-[#FACC15] text-stone-900';
+                        : video.tagStyle === 'blue'
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-[#FACC15] text-stone-900';
 
                     // 整張卡片為 <a> 標籤，點擊可另開新分頁前往 linkUrl
                     const card = document.createElement('a');

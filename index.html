@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>我的影音資料庫 | 影音主題目錄平台</title>
     <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,7 +14,7 @@
     <!-- 引入 Lucide Icons 圖示庫 -->
     <script src="https://unpkg.com/lucide@latest"></script>
     
-    <!-- Tailwind 自訂設定：支援 Class 切換深色模式與自訂色票 -->
+    <!-- Tailwind 自訂設定：支援 Class 切換深色模式與「暖陽書卷風」自訂色票 -->
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -23,11 +24,16 @@
                         sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
                     },
                     colors: {
-                        cream: {
-                            bg: '#F8F7F4',      // 柔和淺米灰背景
-                            border: '#EAE7E0',  // 細微暖灰邊框
-                            hover: '#F1EFEA',   // 懸停底色
-                            accent: '#E8E4DA'   // 次要強調底色
+                        warmpaper: {
+                            bg: '#FAF7F2',          // 宣紙暖米白背景
+                            border: '#E7E2D8',      // 淺亞麻暖灰框線
+                            hover: '#F3EFE6',       // 懸停底色
+                            activeBg: '#FEF3C7',    // 淺杏黃選中底色
+                            activeText: '#92400E',  // 深焦糖選中文字
+                            primary: '#D97706',     // 琥珀暖橘主強調色
+                            primaryHover: '#B45309',// 深琥珀懸停色
+                            textMain: '#2C2621',    // 墨韻深棕黑主要文字
+                            textSub: '#6B635B'      // 暖灰褐次要說明文字
                         }
                     }
                 }
@@ -36,7 +42,7 @@
     </script>
 
     <style>
-        /* 自訂捲軸樣式，讓整體視覺更乾淨俐落 */
+        /* 自訂捲軸樣式，搭配淺亞麻暖灰色系 */
         ::-webkit-scrollbar {
             width: 5px;
             height: 5px;
@@ -45,14 +51,14 @@
             background: transparent;
         }
         ::-webkit-scrollbar-thumb {
-            background: #D6D3CB;
+            background: #D6CFC2;
             border-radius: 9999px;
         }
         .dark ::-webkit-scrollbar-thumb {
             background: #3F3F46;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: #A8A29E;
+            background: #B8AFA0;
         }
 
         /* 圓形進度條 SVG 動畫過渡 */
@@ -63,7 +69,7 @@
         }
     </style>
 </head>
-<body class="bg-cream-bg text-stone-800 dark:bg-zinc-950 dark:text-zinc-100 antialiased selection:bg-amber-200 selection:text-stone-900 transition-colors duration-200">
+<body class="bg-[#FAF7F2] text-[#2C2621] dark:bg-zinc-950 dark:text-zinc-100 antialiased selection:bg-[#FEF3C7] selection:text-[#92400E] transition-colors duration-200">
 
     <!-- =====================================================================
          [核心資料設定區] 未來維護只需修改這裡的設定與陣列即可！
@@ -76,9 +82,9 @@
             platformName: "安賽爾's日常筆記",
             platformHandle: "@anselchan-daily",
             avatarUrl: "./anselchan-logo.png",
-            subscribeUrl: "https://www.youtube.com/@anselchan-daily", // 紅色「訂閱頻道」按鈕跳轉網址
+            subscribeUrl: "https://www.youtube.com/@anselchan-daily", // 醒目紅色「訂閱頻道」按鈕跳轉網址
             quizUrl: "https://example.com/quiz",           // 右側「開始模擬測驗」按鈕跳轉網址
-            noteUrl: "https://example.com/notes",          // 右側「查看學習講義」按鈕跳轉網址
+            noteUrl: "https://example.com/notes",          // 右側「下載重點講義」按鈕跳轉網址
             lastUpdated: "2026/12/14 04:51",
             studentCount: "27"
         };
@@ -103,13 +109,14 @@
          * - category: 對應上方 categoriesData 的 id
          * - title: 影片主標題 (建議 2 行以內)
          * - imageUrl: 16:9 封面圖片網址
-         * - linkUrl: 點擊卡片後另開新分頁前往的網址
+         * - linkUrl: 點擊卡片後在中央上方內嵌播放器開啟的網址（支援 YouTube 網址與站內 .html 網頁）
          * - duration: 右下角影片時間長度 (例如 "08:12")
-         * - tag: 左上角亮黃色或深色小標籤 (例如 "AI 情報"、"EP01")
-         * - tagStyle: 標籤顏色樣式，可填 "yellow" (亮黃色) 或 "green" (綠色)
+         * - tag: 左上角分類小標籤 (會自動依據標籤名稱套用中國傳統協調色系)
+         * - tagStyle: 備用標籤樣式
          * - status: 發布狀態 (例如 "已發布")
-         * - views: 觀看次數或簡短說明 (例如 "1,386 次觀看")
+         * - views: 觀看次數或簡短說明 (例如 "54 次觀看")
          * - watched: 預設是否已觀看 (true / false，使用者也可在網頁上點擊切換)
+         * - hidden: 設為 true 時會暫時隱藏此項目，不顯示於畫面亦不計入統計；改為 false 或移除即自動上架
          */
         const videoData = [
             {
@@ -120,10 +127,11 @@
                 linkUrl: "https://www.youtube.com/watch?v=Sffva29UDII",
                 duration: "02:59",
                 tag: "AI 音樂",
-                tagStyle: "green",
+                tagStyle: "indigo",
                 status: "已發布",
                 views: "54 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-02",
@@ -133,10 +141,11 @@
                 linkUrl: "https://www.youtube.com/watch?v=Sngmv5gsXVI",
                 duration: "02:59",
                 tag: "AI 音樂",
-                tagStyle: "green",
+                tagStyle: "indigo",
                 status: "已發布",
                 views: "31 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-03",
@@ -146,10 +155,11 @@
                 linkUrl: "https://www.youtube.com/watch?v=vafr1dotL7o",
                 duration: "02:57",
                 tag: "AI 音樂",
-                tagStyle: "green",
+                tagStyle: "indigo",
                 status: "已發布",
                 views: "13 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-04",
@@ -159,10 +169,11 @@
                 linkUrl: "https://www.youtube.com/watch?v=HDLveGw3LN4",
                 duration: "02:53",
                 tag: "AI 音樂",
-                tagStyle: "green",
+                tagStyle: "indigo",
                 status: "已發布",
                 views: "60 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-05",
@@ -172,10 +183,11 @@
                 linkUrl: "https://www.youtube.com/watch?v=zlrJ3vIFppM",
                 duration: "02:58",
                 tag: "AI 音樂",
-                tagStyle: "green",
+                tagStyle: "indigo",
                 status: "已發布",
                 views: "53 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-06",
@@ -185,10 +197,11 @@
                 linkUrl: "https://www.youtube.com/watch?v=I12FzL7v3PQ",
                 duration: "02:58",
                 tag: "AI 音樂",
-                tagStyle: "green",
+                tagStyle: "indigo",
                 status: "已發布",
                 views: "68 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-07",
@@ -198,10 +211,11 @@
                 linkUrl: "./jinpingmei.html",
                 duration: "02:50",
                 tag: "中國古代小說",
-                tagStyle: "yellow",
+                tagStyle: "amber",
                 status: "已發布",
                 views: "30 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-08",
@@ -211,10 +225,11 @@
                 linkUrl: "./hongloumeng.html",
                 duration: "02:50",
                 tag: "中國古代小說",
-                tagStyle: "yellow",
+                tagStyle: "amber",
                 status: "已發布",
                 views: "30 次觀看",
-                watched: false
+                watched: false,
+                hidden: false
             },
             {
                 id: "vid-09",
@@ -224,10 +239,11 @@
                 linkUrl: "https://example.com/video/9",
                 duration: "03:59",
                 tag: "實戰應用",
-                tagStyle: "yellow",
+                tagStyle: "indigo",
                 status: "已發布",
                 views: "912 次觀看",
-                watched: false
+                watched: false,
+                hidden: true
             },
             {
                 id: "vid-10",
@@ -237,10 +253,11 @@
                 linkUrl: "https://example.com/video/10",
                 duration: "04:31",
                 tag: "大數據分析",
-                tagStyle: "dark",
+                tagStyle: "slate",
                 status: "已發布",
                 views: "640 次觀看",
-                watched: false
+                watched: false,
+                hidden: true
             },
             {
                 id: "vid-11",
@@ -250,10 +267,11 @@
                 linkUrl: "https://example.com/video/11",
                 duration: "09:23",
                 tag: "淨零永續",
-                tagStyle: "yellow",
+                tagStyle: "teal",
                 status: "已發布",
                 views: "830 次觀看",
-                watched: false
+                watched: false,
+                hidden: true
             },
             {
                 id: "vid-12",
@@ -263,10 +281,11 @@
                 linkUrl: "https://example.com/video/12",
                 duration: "11:45",
                 tag: "淨零永續",
-                tagStyle: "dark",
+                tagStyle: "teal",
                 status: "已發布",
                 views: "518 次觀看",
-                watched: false
+                watched: false,
+                hidden: true
             }
         ];
     </script>
@@ -277,63 +296,63 @@
     <div class="min-h-screen flex flex-col lg:flex-row">
 
         <!-- 手機版頂部導覽列 (僅在小螢幕顯示，用於開啟左側選單) -->
-        <header class="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-zinc-900/95 backdrop-blur border-b border-cream-border dark:border-zinc-800 px-4 py-3 flex items-center justify-between">
+        <header class="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-zinc-900/95 backdrop-blur border-b border-[#E7E2D8] dark:border-zinc-800 px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
-                <img id="mobile-avatar" src="" alt="Logo" class="w-8 h-8 rounded-full object-cover border border-cream-border">
-                <span id="mobile-title" class="font-bold text-base tracking-tight">我的影音資料庫</span>
+                <img id="mobile-avatar" src="" alt="Logo" class="w-8 h-8 rounded-full object-cover border border-[#E7E2D8]">
+                <span id="mobile-title" class="font-bold text-base tracking-tight text-[#2C2621] dark:text-white">我的影音資料庫</span>
             </div>
-            <button id="mobile-menu-btn" class="p-2 rounded-lg hover:bg-cream-hover dark:hover:bg-zinc-800 text-stone-600 dark:text-zinc-300" aria-label="開啟選單">
+            <button id="mobile-menu-btn" class="p-2 rounded-lg hover:bg-[#FAF7F2] dark:hover:bg-zinc-800 text-[#6B635B] dark:text-zinc-300" aria-label="開啟選單">
                 <i data-lucide="menu" class="w-5 h-5"></i>
             </button>
         </header>
 
         <!-- 手機版側邊欄背景遮罩 -->
-        <div id="sidebar-backdrop" class="fixed inset-0 bg-black/40 z-30 hidden lg:hidden transition-opacity"></div>
+        <div id="sidebar-backdrop" class="fixed inset-0 bg-stone-900/40 z-30 hidden lg:hidden transition-opacity"></div>
 
         <!-- =================================================================
-             1. 左側邊欄 (固定寬度 260px，純白背景 + 細微邊框)
+             1. 左側邊欄 (固定寬度 260px，純白背景 #FFFFFF + 淺亞麻暖灰框線 #E7E2D8)
              ================================================================= -->
-        <aside id="left-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-[260px] shrink-0 bg-white dark:bg-zinc-900 border-r border-cream-border dark:border-zinc-800 flex flex-col justify-between transition-transform duration-300 -translate-x-full lg:translate-x-0">
+        <aside id="left-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-[260px] shrink-0 bg-white dark:bg-zinc-900 border-r border-[#E7E2D8] dark:border-zinc-800 flex flex-col justify-between transition-transform duration-300 -translate-x-full lg:translate-x-0">
             
-            <!-- 頂部區域：Logo、訂閱按鈕與更新提示 -->
-            <div class="p-4 border-b border-cream-border dark:border-zinc-800">
+            <!-- 頂部區域：Logo、醒目紅色訂閱按鈕與更新提示 -->
+            <div class="p-4 border-b border-[#E7E2D8] dark:border-zinc-800">
                 <!-- 關閉按鈕 (僅手機版顯示) -->
                 <div class="flex items-center justify-between lg:justify-start gap-3 mb-4">
                     <div class="flex items-center gap-3">
-                        <img id="sidebar-avatar" src="" alt="Platform Logo" class="w-10 h-10 rounded-full object-cover border border-stone-200 dark:border-zinc-700 shadow-xs">
+                        <img id="sidebar-avatar" src="" alt="Platform Logo" class="w-10 h-10 rounded-full object-cover border border-[#E7E2D8] dark:border-zinc-700 shadow-xs">
                         <div class="min-w-0">
-                            <h1 id="sidebar-platform-name" class="font-bold text-[15px] text-stone-900 dark:text-white truncate">我的影音資料庫</h1>
-                            <p id="sidebar-platform-handle" class="text-xs text-stone-400 dark:text-zinc-400 truncate">@MyVideoArchive</p>
+                            <h1 id="sidebar-platform-name" class="font-bold text-[15px] text-[#2C2621] dark:text-white truncate">我的影音資料庫</h1>
+                            <p id="sidebar-platform-handle" class="text-xs text-[#6B635B] dark:text-zinc-400 truncate">@MyVideoArchive</p>
                         </div>
                     </div>
-                    <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 dark:hover:bg-zinc-800">
+                    <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-[#6B635B] hover:bg-[#FAF7F2] dark:hover:bg-zinc-800">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
 
-                <!-- 醒目的紅色「訂閱頻道」按鈕 -->
+                <!-- 絕對保留：醒目的紅色實心「訂閱頻道」按鈕 (bg-red-600 hover:bg-red-700 text-white) -->
                 <a id="subscribe-btn" href="#" target="_blank" rel="noopener noreferrer"
-                   class="w-full py-2.5 px-4 bg-[#E12D39] hover:bg-[#C81E2B] active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all">
+                   class="w-full py-2.5 px-4 bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all">
                     <i data-lucide="youtube" class="w-4 h-4 fill-current"></i>
                     <span>訂閱頻道</span>
                 </a>
 
                 <!-- 資料更新日期與學員統計提示 -->
-                <div class="mt-3.5 pt-3 border-t border-stone-100 dark:border-zinc-800/80 space-y-1.5 text-[11px] text-stone-400 dark:text-zinc-400">
+                <div class="mt-3.5 pt-3 border-t border-stone-100 dark:border-zinc-800/80 space-y-1.5 text-[11px] text-[#6B635B] dark:text-zinc-400">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#D97706]"></span>
                         <span>資料更新於 <span id="last-updated-text">2026/12/14 04:51</span></span>
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <i data-lucide="users" class="w-3.5 h-3.5 text-stone-400"></i>
-                        <span><strong id="student-count-text" class="font-semibold text-stone-600 dark:text-zinc-300">27</strong> 位學員已加入</span>
+                        <i data-lucide="users" class="w-3.5 h-3.5 text-[#6B635B]"></i>
+                        <span><strong id="student-count-text" class="font-semibold text-[#2C2621] dark:text-zinc-300">27</strong> 位學員已加入</span>
                     </div>
                 </div>
             </div>
 
             <!-- 中間區域：「系列主題」分類選單列表 -->
             <div class="flex-1 overflow-y-auto px-3 py-4">
-                <div class="px-2 mb-2 flex items-center justify-between text-xs font-semibold text-stone-400 dark:text-zinc-400 uppercase tracking-wider">
+                <div class="px-2 mb-2 flex items-center justify-between text-xs font-semibold text-[#6B635B] dark:text-zinc-400 uppercase tracking-wider">
                     <span>系列主題</span>
                     <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
                 </div>
@@ -343,9 +362,9 @@
             </div>
 
             <!-- 底部區域：「切換淺色／深色模式」按鈕 -->
-            <div class="p-3 border-t border-cream-border dark:border-zinc-800">
-                <button id="theme-toggle-btn" class="w-full py-2.5 px-3 rounded-xl bg-cream-bg hover:bg-cream-hover dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-cream-border dark:border-zinc-700 text-stone-600 dark:text-zinc-200 text-xs font-medium flex items-center justify-center gap-2 transition-colors">
-                    <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+            <div class="p-3 border-t border-[#E7E2D8] dark:border-zinc-800">
+                <button id="theme-toggle-btn" class="w-full py-2.5 px-3 rounded-xl bg-[#FAF7F2] hover:bg-[#E7E2D8]/70 dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-[#E7E2D8] dark:border-zinc-700 text-[#2C2621] dark:text-zinc-200 text-xs font-medium flex items-center justify-center gap-2 transition-colors">
+                    <i id="theme-icon" data-lucide="moon" class="w-4 h-4 text-[#6B635B] dark:text-zinc-300"></i>
                     <span id="theme-text">切換深色模式</span>
                 </button>
             </div>
@@ -354,35 +373,35 @@
         <!-- =================================================================
              2. 中間主區域 (彈性寬度，核心展示區)
              ================================================================= -->
-        <main class="flex-1 min-w-0 flex flex-col">
+        <main id="main-scroll-top" class="flex-1 min-w-0 flex flex-col">
             
             <!-- 頂部導覽列：顯示目前選中主題名稱、總數、右上角即時搜尋框 -->
-            <div class="sticky top-[57px] lg:top-0 z-20 bg-cream-bg/95 dark:bg-zinc-950/95 backdrop-blur border-b border-cream-border dark:border-zinc-800 px-5 sm:px-8 py-4">
+            <div class="sticky top-[57px] lg:top-0 z-20 bg-[#FAF7F2]/95 dark:bg-zinc-950/95 backdrop-blur border-b border-[#E7E2D8] dark:border-zinc-800 px-5 sm:px-8 py-4">
                 <div class="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-amber-100/80 dark:bg-amber-900/30 border border-amber-200/80 dark:border-amber-800/50 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                        <div class="w-9 h-9 rounded-xl bg-[#FEF3C7] dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/50 flex items-center justify-center text-[#92400E] dark:text-amber-400 shrink-0">
                             <i data-lucide="folder-open" class="w-4 h-4"></i>
                         </div>
                         <div>
-                            <h2 id="current-category-title" class="text-lg sm:text-xl font-bold text-stone-900 dark:text-white tracking-tight">
+                            <h2 id="current-category-title" class="text-lg sm:text-xl font-bold text-[#2C2621] dark:text-white tracking-tight">
                                 全部精選影音
                             </h2>
-                            <p class="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">
-                                系列主題 · <span id="current-category-count" class="font-semibold text-stone-700 dark:text-zinc-200">12</span> 部影片
+                            <p class="text-xs text-[#6B635B] dark:text-zinc-400 mt-0.5">
+                                系列主題 · <span id="current-category-count" class="font-semibold text-[#2C2621] dark:text-zinc-200">8</span> 部影片
                             </p>
                         </div>
                     </div>
 
                     <!-- 右上角即時搜尋框 -->
                     <div class="relative w-full sm:w-72">
-                        <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <i data-lucide="search" class="w-4 h-4 text-[#6B635B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                         <input 
                             type="text" 
                             id="search-input" 
                             placeholder="搜尋全站影片或關鍵字..." 
-                            class="w-full pl-9 pr-8 py-2 bg-white dark:bg-zinc-900 border border-cream-border dark:border-zinc-700 rounded-full text-sm text-stone-800 dark:text-zinc-100 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400 transition-all shadow-2xs"
+                            class="w-full pl-9 pr-8 py-2 bg-white dark:bg-zinc-900 border border-[#E7E2D8] dark:border-zinc-700 rounded-full text-sm text-[#2C2621] dark:text-zinc-100 placeholder-[#6B635B] focus:outline-none focus:ring-2 focus:ring-[#D97706]/30 focus:border-[#D97706] transition-all shadow-2xs"
                         >
-                        <button id="clear-search-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 dark:hover:text-zinc-200 p-0.5">
+                        <button id="clear-search-btn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6B635B] hover:text-[#2C2621] dark:hover:text-zinc-200 p-0.5">
                             <i data-lucide="x-circle" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -392,15 +411,82 @@
             <!-- 主內容網格與右側資訊欄的容器 -->
             <div class="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-6 flex flex-col xl:flex-row gap-6 items-start">
                 
-                <!-- 中間卡片網格區 -->
+                <!-- 中間卡片網格區（含最上方「同頁內嵌播放器」） -->
                 <div class="flex-1 w-full min-w-0">
+
+                    <!-- =====================================================
+                         中央上方：同頁內嵌播放器區塊 (預設隱藏，點擊卡片展開)
+                         ===================================================== -->
+                    <section id="inline-player-section" class="hidden mb-6 bg-white dark:bg-zinc-900 rounded-xl border border-[#E7E2D8] dark:border-zinc-800 overflow-hidden shadow-md transition-all">
+                        <!-- 播放器頂部狀態列 -->
+                        <div class="px-4 py-2.5 bg-[#FAF7F2] dark:bg-zinc-800/80 border-b border-[#E7E2D8] dark:border-zinc-800 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span id="player-tag-badge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-[#0F766E] text-white shrink-0">
+                                    AI 音樂
+                                </span>
+                                <span id="player-mode-label" class="text-xs font-medium text-[#6B635B] dark:text-zinc-400 truncate">
+                                    正在播放
+                                </span>
+                            </div>
+                            <button id="close-player-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium text-[#6B635B] hover:text-[#2C2621] hover:bg-[#E7E2D8]/70 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-700 flex items-center gap-1 transition-colors shrink-0">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                <span>收合播放器</span>
+                            </button>
+                        </div>
+
+                        <!-- 內嵌視窗容器 (YouTube 自動切換 aspect-video；站內 .html 自動切換 min-h-[680px]) -->
+                        <div id="player-frame-wrapper" class="relative w-full aspect-video bg-stone-950 overflow-hidden">
+                            <iframe 
+                                id="inline-player-iframe"
+                                src=""
+                                title="內嵌影音與互動閱讀器"
+                                class="w-full h-full border-0"
+                                referrerpolicy="strict-origin-when-cross-origin"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                allowfullscreen
+                            ></iframe>
+                        </div>
+
+                        <!-- 播放器下方資訊與控制列 -->
+                        <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-zinc-900">
+                            <div class="min-w-0 flex-1">
+                                <h3 id="player-video-title" class="text-base sm:text-lg font-bold text-[#2C2621] dark:text-white leading-snug">
+                                    作品標題
+                                </h3>
+                                <div class="mt-1.5 flex items-center gap-3 text-xs text-[#6B635B] dark:text-zinc-400">
+                                    <span id="player-video-views" class="flex items-center gap-1">
+                                        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                        <span>0 次觀看</span>
+                                    </span>
+                                    <span>·</span>
+                                    <span id="player-video-duration">00:00</span>
+                                </div>
+                            </div>
+
+                            <!-- 右側操作按鈕：「標記為已觀看」與「新視窗放大檢視」 -->
+                            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                                <button id="player-mark-watched-btn" type="button"
+                                        class="px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 bg-[#FAF7F2] border-[#E7E2D8] text-[#2C2621] hover:bg-[#FEF3C7] hover:text-[#92400E]">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                    <span id="player-mark-watched-text">標記為已觀看</span>
+                                </button>
+
+                                <a id="player-open-external-btn" href="#" target="_blank" rel="noopener noreferrer"
+                                   class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#D97706] hover:bg-[#B45309] text-white shadow-2xs transition-colors flex items-center gap-1.5">
+                                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                    <span>新視窗放大檢視</span>
+                                </a>
+                            </div>
+                        </div>
+                    </section>
+
                     <!-- 區域小標題與篩選狀態 -->
                     <div class="flex items-center justify-between mb-4">
-                        <span id="grid-section-label" class="text-sm font-bold text-stone-700 dark:text-zinc-200">
+                        <span id="grid-section-label" class="text-sm font-bold text-[#2C2621] dark:text-zinc-200">
                             全部精選影音
                         </span>
-                        <span id="grid-watched-summary" class="text-xs text-stone-400 dark:text-zinc-400">
-                            0 / 12 已學習
+                        <span id="grid-watched-summary" class="text-xs text-[#6B635B] dark:text-zinc-400">
+                            0 / 8 已觀看
                         </span>
                     </div>
 
@@ -410,13 +496,13 @@
                     </div>
 
                     <!-- 無搜尋結果時的友善提示畫面 -->
-                    <div id="empty-state" class="hidden bg-white dark:bg-zinc-900 rounded-xl border border-cream-border dark:border-zinc-800 p-12 text-center my-4">
-                        <div class="w-12 h-12 rounded-full bg-cream-bg dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3 text-stone-400">
+                    <div id="empty-state" class="hidden bg-white dark:bg-zinc-900 rounded-xl border border-[#E7E2D8] dark:border-zinc-800 p-12 text-center my-4">
+                        <div class="w-12 h-12 rounded-full bg-[#FAF7F2] dark:bg-zinc-800 flex items-center justify-center mx-auto mb-3 text-[#6B635B]">
                             <i data-lucide="search-x" class="w-6 h-6"></i>
                         </div>
-                        <h3 class="text-base font-bold text-stone-800 dark:text-zinc-100">找不到符合條件的影片</h3>
-                        <p class="text-xs text-stone-500 dark:text-zinc-400 mt-1 mb-4">請嘗試更換其他關鍵字，或切換回「全部精選影音」分類。</p>
-                        <button id="reset-filter-btn" class="px-4 py-2 bg-stone-800 hover:bg-stone-700 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-white text-xs font-medium rounded-lg transition-colors">
+                        <h3 class="text-base font-bold text-[#2C2621] dark:text-zinc-100">找不到符合條件的影片</h3>
+                        <p class="text-xs text-[#6B635B] dark:text-zinc-400 mt-1 mb-4">請嘗試更換其他關鍵字，或切換回「全部精選影音」分類。</p>
+                        <button id="reset-filter-btn" class="px-4 py-2 bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-medium rounded-lg transition-colors">
                             清除搜尋條件
                         </button>
                     </div>
@@ -428,61 +514,63 @@
                 <aside class="w-full xl:w-[280px] shrink-0 space-y-4">
                     
                     <!-- 卡片 1：本主題進度 -->
-                    <div class="bg-white dark:bg-zinc-900 rounded-xl border border-cream-border dark:border-zinc-800 p-5 shadow-2xs">
-                        <h3 class="text-xs font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider mb-4">
+                    <div class="bg-white dark:bg-zinc-900 rounded-xl border border-[#E7E2D8] dark:border-zinc-800 p-5 shadow-2xs">
+                        <h3 class="text-xs font-bold text-[#6B635B] dark:text-zinc-400 uppercase tracking-wider mb-4">
                             本主題進度
                         </h3>
                         <div class="flex items-center gap-4">
-                            <!-- 圓形進度條 SVG -->
+                            <!-- 圓形進度條 SVG (改為琥珀暖橘 #D97706) -->
                             <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
                                 <svg class="w-16 h-16" viewBox="0 0 64 64">
                                     <!-- 背景軌道圓環 -->
                                     <circle class="text-stone-100 dark:text-zinc-800" stroke-width="6" stroke="currentColor" fill="transparent" r="26" cx="32" cy="32" />
                                     <!-- 動態進度圓環 -->
-                                    <circle id="progress-ring-circle" class="progress-ring__circle text-emerald-500" stroke-width="6" stroke-dasharray="163.36" stroke-dashoffset="163.36" stroke-linecap="round" stroke="currentColor" fill="transparent" r="26" cx="32" cy="32" />
+                                    <circle id="progress-ring-circle" class="progress-ring__circle text-[#D97706]" stroke-width="6" stroke-dasharray="163.36" stroke-dashoffset="163.36" stroke-linecap="round" stroke="currentColor" fill="transparent" r="26" cx="32" cy="32" />
                                 </svg>
-                                <span id="progress-percentage-text" class="absolute text-sm font-bold text-stone-800 dark:text-white">0%</span>
+                                <span id="progress-percentage-text" class="absolute text-sm font-bold text-[#D97706] dark:text-amber-400">0%</span>
                             </div>
                             <div>
-                                <div class="text-sm font-bold text-stone-800 dark:text-zinc-100">
-                                    <span id="progress-watched-count">0</span> / <span id="progress-total-count">12</span> 已學習
+                                <div class="text-sm font-bold text-[#2C2621] dark:text-zinc-100">
+                                    <span id="progress-watched-count">0</span> / <span id="progress-total-count">8</span> 已觀看
                                 </div>
-                                <p class="text-xs text-stone-400 dark:text-zinc-400 mt-1 flex items-center gap-1">
-                                    <span>🔥 連續學習 0 天</span>
+                                <p class="text-xs text-[#6B635B] dark:text-zinc-400 mt-1 flex items-center gap-1">
+                                    <span>🔥 連續觀看 0 天</span>
                                 </p>
                             </div>
                         </div>
                     </div>
 
                     <!-- 卡片 2：接下來觀看 (列出 3 個推薦項目的迷你縮圖與標題) -->
-                    <div class="bg-white dark:bg-zinc-900 rounded-xl border border-cream-border dark:border-zinc-800 p-5 shadow-2xs">
+                    <div class="bg-white dark:bg-zinc-900 rounded-xl border border-[#E7E2D8] dark:border-zinc-800 p-5 shadow-2xs">
                         <div class="flex items-center justify-between mb-3.5">
-                            <h3 class="text-xs font-bold text-stone-500 dark:text-zinc-400 uppercase tracking-wider">
+                            <h3 class="text-xs font-bold text-[#6B635B] dark:text-zinc-400 uppercase tracking-wider">
                                 接下來觀看
                             </h3>
-                            <span class="text-[11px] text-stone-400">精選推薦</span>
+                            <span class="text-[11px] text-[#6B635B]">精選推薦</span>
                         </div>
                         <div id="up-next-list" class="space-y-3">
                             <!-- 由 JavaScript 動態渲染 3 筆推薦影片 -->
                         </div>
                     </div>
 
-                    <!-- 卡片 3：模擬測驗 / 功能卡片 -->
-                    <div class="bg-white dark:bg-zinc-900 rounded-xl border border-cream-border dark:border-zinc-800 p-5 shadow-2xs">
-                        <h3 class="text-xs font-bold text-stone-800 dark:text-zinc-100 mb-1.5">
+                    <!-- 卡片 3：模擬測驗 / 功能卡片 (絕對保留原本的紅色按鈕樣式) -->
+                    <div class="bg-white dark:bg-zinc-900 rounded-xl border border-[#E7E2D8] dark:border-zinc-800 p-5 shadow-2xs">
+                        <h3 class="text-xs font-bold text-[#2C2621] dark:text-zinc-100 mb-1.5">
                             主題模擬測驗
                         </h3>
-                        <p class="text-xs text-stone-500 dark:text-zinc-400 leading-relaxed mb-4">
+                        <p class="text-xs text-[#6B635B] dark:text-zinc-400 leading-relaxed mb-4">
                             「精選影音」主題隨堂練習題目與重點筆記檢核。
                         </p>
                         <div class="space-y-2">
+                            <!-- 絕對保留：醒目紅色實心按鈕 (bg-red-600 hover:bg-red-700 text-white) -->
                             <a id="quiz-btn" href="#" target="_blank" rel="noopener noreferrer"
-                               class="w-full py-2.5 px-4 bg-[#EAE6DF] hover:bg-[#DFD9CE] dark:bg-zinc-800 dark:hover:bg-zinc-700 text-stone-800 dark:text-zinc-100 font-semibold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors">
-                                <i data-lucide="file-check-2" class="w-4 h-4 text-stone-600 dark:text-zinc-300"></i>
+                               class="w-full py-2.5 px-4 bg-red-600 hover:bg-red-700 text-white font-semibold text-xs rounded-xl shadow-2xs flex items-center justify-center gap-2 transition-colors">
+                                <i data-lucide="file-check-2" class="w-4 h-4 text-white"></i>
                                 <span>開始模擬測驗</span>
                             </a>
+                            <!-- 絕對保留：白底紅框紅字樣式 (bg-white border border-red-600 text-red-600 hover:bg-red-50) -->
                             <a id="note-btn" href="#" target="_blank" rel="noopener noreferrer"
-                               class="w-full py-2 px-4 bg-cream-bg hover:bg-cream-hover dark:bg-zinc-800/50 dark:hover:bg-zinc-800 border border-cream-border dark:border-zinc-700/80 text-stone-600 dark:text-zinc-300 font-medium text-xs rounded-xl flex items-center justify-center gap-2 transition-colors">
+                               class="w-full py-2 px-4 bg-white hover:bg-red-50 dark:bg-zinc-900 dark:hover:bg-red-950/30 border border-red-600 text-red-600 dark:text-red-400 font-medium text-xs rounded-xl flex items-center justify-center gap-2 transition-colors">
                                 <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
                                 <span>下載重點講義</span>
                             </a>
@@ -495,15 +583,21 @@
     </div>
 
     <!-- =====================================================================
-         [互動邏輯腳本] 負責資料渲染、分類篩選、搜尋、進度儲存與深色模式
+         [互動邏輯腳本] 負責資料渲染、分類篩選、搜尋、內嵌播放器、進度儲存與深色模式
          ===================================================================== -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // 狀態管理
             let activeCategory = 'all';
             let searchQuery = '';
+            let currentPlayingVideoId = null;
             // 從 localStorage 讀取使用者的觀看紀錄，若無則使用 videoData 預設值
             let watchedState = JSON.parse(localStorage.getItem('video_directory_watched_v2')) || {};
+
+            // 取得目前所有「未隱藏 (hidden !== true)」的可見影片清單
+            function getVisibleVideos() {
+                return videoData.filter(video => video.hidden !== true);
+            }
 
             // 初始化網站基本資訊
             function initSiteInfo() {
@@ -526,26 +620,147 @@
                 });
             }
 
+            // 解析 linkUrl：判斷是 YouTube 網址還是站內 .html / 一般網頁
+            function parseEmbedInfo(url) {
+                const trimmedUrl = (url || '').trim();
+                // 匹配標準 YouTube 網址、短網址 youtu.be、shorts 或 embed 網址
+                const ytRegex = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
+                const match = trimmedUrl.match(ytRegex);
+
+                if (match && match[1]) {
+                    return {
+                        type: 'youtube',
+                        embedUrl: `https://www.youtube.com/embed/${match[1]}?autoplay=1&rel=0`
+                    };
+                }
+
+                return {
+                    type: 'webpage',
+                    embedUrl: trimmedUrl
+                };
+            }
+
+            // 更新內嵌播放器下方的「標記為已觀看」按鈕視覺狀態
+            function updatePlayerWatchedButtonUI(videoId) {
+                const btn = document.getElementById('player-mark-watched-btn');
+                const textEl = document.getElementById('player-mark-watched-text');
+                if (!btn || !textEl || !videoId) return;
+
+                const isWatched = Boolean(watchedState[videoId]);
+                if (isWatched) {
+                    btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 bg-[#D97706] border-[#D97706] text-white shadow-2xs';
+                    textEl.textContent = '已觀看（點擊取消）';
+                } else {
+                    btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 bg-[#FAF7F2] border-[#E7E2D8] text-[#2C2621] hover:bg-[#FEF3C7] hover:text-[#92400E] dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200';
+                    textEl.textContent = '標記為已觀看';
+                }
+            }
+
+            // 開啟中央上方「同頁內嵌播放器」並平滑捲動到頂部
+            function openInlinePlayer(video) {
+                if (!video) return;
+                currentPlayingVideoId = video.id;
+
+                const section = document.getElementById('inline-player-section');
+                const wrapper = document.getElementById('player-frame-wrapper');
+                const iframe = document.getElementById('inline-player-iframe');
+                const tagBadge = document.getElementById('player-tag-badge');
+                const modeLabel = document.getElementById('player-mode-label');
+                const titleEl = document.getElementById('player-video-title');
+                const viewsEl = document.getElementById('player-video-views');
+                const durationEl = document.getElementById('player-video-duration');
+                const externalBtn = document.getElementById('player-open-external-btn');
+
+                const embedInfo = parseEmbedInfo(video.linkUrl);
+
+                // 依據內容類型調整容器比例與高度
+                if (embedInfo.type === 'youtube') {
+                    wrapper.className = 'relative w-full aspect-video bg-stone-950 overflow-hidden';
+                    modeLabel.textContent = 'YouTube 影音播放中';
+                } else {
+                    // 站內 .html 互動網頁（如 ./hongloumeng.html、./jinpingmei.html）設為 min-h-[680px]
+                    wrapper.className = 'relative w-full min-h-[680px] h-[75vh] bg-white overflow-hidden';
+                    modeLabel.textContent = '站內互動網頁閱讀中（可直接於框內翻頁與聽朗讀）';
+                }
+
+                iframe.src = embedInfo.embedUrl;
+
+                // 更新播放器標籤與作品資訊
+                tagBadge.className = `px-2 py-0.5 rounded text-[11px] font-bold shrink-0 ${getTagBadgeClass(video)}`;
+                tagBadge.textContent = video.tag;
+                titleEl.textContent = video.title;
+                viewsEl.innerHTML = `<i data-lucide="eye" class="w-3.5 h-3.5"></i><span>${video.views}</span>`;
+                durationEl.textContent = video.duration;
+                externalBtn.href = video.linkUrl;
+
+                updatePlayerWatchedButtonUI(video.id);
+
+                // 顯示播放器區塊並刷新圖示
+                section.classList.remove('hidden');
+                lucide.createIcons();
+
+                // 自動平滑捲動到網頁頂部
+                window.scrollTo({
+                    top: 0,
+                    behavior: 'smooth'
+                });
+            }
+
+            // 收合內嵌播放器並停止播放音訊/影片
+            function closeInlinePlayer() {
+                const section = document.getElementById('inline-player-section');
+                const iframe = document.getElementById('inline-player-iframe');
+                iframe.src = '';
+                currentPlayingVideoId = null;
+                section.classList.add('hidden');
+            }
+
             // 儲存觀看狀態並重新渲染畫面
             function toggleWatched(videoId, event) {
-                // 阻止事件冒泡，避免點擊打勾按鈕時觸發整張卡片的超連結跳轉
-                event.preventDefault();
-                event.stopPropagation();
+                if (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
 
                 watchedState[videoId] = !watchedState[videoId];
                 localStorage.setItem('video_directory_watched_v2', JSON.stringify(watchedState));
+
+                if (currentPlayingVideoId === videoId) {
+                    updatePlayerWatchedButtonUI(videoId);
+                }
+
                 renderAll();
             }
 
-            // 計算特定分類的影片數量與完成百分比
+            // 計算特定分類的影片數量與完成百分比（僅計算 hidden !== true 的可見項目）
             function getCategoryStats(catId) {
+                const visibleVideos = getVisibleVideos();
                 const list = catId === 'all' 
-                    ? videoData 
-                    : videoData.filter(v => v.category === catId);
+                    ? visibleVideos 
+                    : visibleVideos.filter(v => v.category === catId);
                 const total = list.length;
                 const watched = list.filter(v => watchedState[v.id]).length;
                 const percent = total === 0 ? 0 : Math.round((watched / total) * 100);
                 return { total, watched, percent };
+            }
+
+            // 依據標籤文字回傳「中國傳統低飽和協調色系」
+            function getTagBadgeClass(video) {
+                const tag = (video.tag || '').trim();
+                if (tag === 'AI 音樂') {
+                    return 'bg-[#0F766E] text-white'; // 深青綠 #0F766E
+                }
+                if (tag === '中國古代小說') {
+                    return 'bg-[#B45309] text-white'; // 琉璃琥珀金 #B45309
+                }
+                if (tag === '大數據分析') {
+                    return 'bg-[#1E40AF] text-white'; // 深靛藍 #1E40AF
+                }
+                if (tag === '淨零永續') {
+                    return 'bg-[#15803D] text-white'; // 松柏綠 #15803D
+                }
+                // 其他標籤的協調預設色（琥珀暖橘）
+                return 'bg-[#D97706] text-white';
             }
 
             // 1. 渲染左側「系列主題」分類選單
@@ -557,26 +772,27 @@
                     const stats = getCategoryStats(cat.id);
                     const isActive = activeCategory === cat.id;
 
+                    // 選中狀態：淺杏黃底 #FEF3C7 配深焦糖字 #92400E
                     const btn = document.createElement('button');
                     btn.className = `w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-3 transition-all ${
                         isActive 
-                            ? 'bg-cream-bg dark:bg-zinc-800/90 font-semibold text-stone-900 dark:text-white shadow-2xs border border-cream-border/80 dark:border-zinc-700' 
-                            : 'text-stone-600 dark:text-zinc-400 hover:bg-cream-hover/60 dark:hover:bg-zinc-800/40'
+                            ? 'bg-[#FEF3C7] dark:bg-amber-950/70 font-semibold text-[#92400E] dark:text-amber-200 shadow-2xs border border-amber-200/80 dark:border-amber-800/60' 
+                            : 'text-[#2C2621] dark:text-zinc-300 hover:bg-[#FAF7F2] dark:hover:bg-zinc-800/50'
                     }`;
 
-                    // 圓形進度指示圈狀態
+                    // 圓形進度指示圈狀態（統一使用琥珀暖橘 #D97706）
                     const isCompleted = stats.total > 0 && stats.percent === 100;
                     const circleHtml = isCompleted
-                        ? `<div class="w-4 h-4 mt-0.5 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0"><i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]"></i></div>`
-                        : `<div class="w-4 h-4 mt-0.5 rounded-full border-2 ${isActive ? 'border-amber-500' : 'border-stone-300 dark:border-zinc-600'} shrink-0 flex items-center justify-center">
-                             ${stats.percent > 0 ? `<div class="w-1.5 h-1.5 rounded-full bg-amber-500"></div>` : ''}
+                        ? `<div class="w-4 h-4 mt-0.5 rounded-full bg-[#D97706] text-white flex items-center justify-center shrink-0"><i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]"></i></div>`
+                        : `<div class="w-4 h-4 mt-0.5 rounded-full border-2 ${isActive ? 'border-[#92400E] dark:border-amber-400' : 'border-stone-300 dark:border-zinc-600'} shrink-0 flex items-center justify-center">
+                             ${stats.percent > 0 ? `<div class="w-1.5 h-1.5 rounded-full bg-[#D97706]"></div>` : ''}
                            </div>`;
 
                     btn.innerHTML = `
                         ${circleHtml}
                         <div class="min-w-0 flex-1">
                             <div class="text-[13px] leading-snug line-clamp-2">${cat.name}</div>
-                            <div class="text-[11px] text-stone-400 dark:text-zinc-500 mt-0.5 font-normal">
+                            <div class="text-[11px] ${isActive ? 'text-[#92400E]/80 dark:text-amber-300/80' : 'text-[#6B635B] dark:text-zinc-500'} mt-0.5 font-normal">
                                 ${stats.total} 部影片 · ${stats.percent}%
                             </div>
                         </div>
@@ -596,9 +812,10 @@
             function renderVideoGrid() {
                 const grid = document.getElementById('video-grid');
                 const emptyState = document.getElementById('empty-state');
+                const visibleVideos = getVisibleVideos();
                 
-                // 篩選資料
-                const filteredVideos = videoData.filter(video => {
+                // 篩選資料（僅從未隱藏的影片中篩選）
+                const filteredVideos = visibleVideos.filter(video => {
                     const matchCat = activeCategory === 'all' || video.category === activeCategory;
                     const keyword = searchQuery.trim().toLowerCase();
                     const matchSearch = !keyword || 
@@ -615,7 +832,7 @@
                 document.getElementById('grid-section-label').textContent = searchQuery ? `搜尋「${searchQuery}」的結果` : currentCatObj.name;
 
                 const watchedInView = filteredVideos.filter(v => watchedState[v.id]).length;
-                document.getElementById('grid-watched-summary').textContent = `${watchedInView} / ${filteredVideos.length} 已學習`;
+                document.getElementById('grid-watched-summary').textContent = `${watchedInView} / ${filteredVideos.length} 已觀看`;
 
                 grid.innerHTML = '';
 
@@ -630,18 +847,24 @@
 
                 filteredVideos.forEach(video => {
                     const isWatched = Boolean(watchedState[video.id]);
-                    const tagColorClass = video.tagStyle === 'dark'
-                        ? 'bg-stone-900/90 text-white'
-                        : video.tagStyle === 'green'
-                            ? 'bg-green-600 text-white'
-                            : 'bg-[#FACC15] text-stone-900';
+                    const isPlaying = currentPlayingVideoId === video.id;
+                    const tagColorClass = getTagBadgeClass(video);
 
-                    // 整張卡片為 <a> 標籤，點擊可另開新分頁前往 linkUrl
+                    // 點擊卡片不另開新分頁，改為展開中央上方「同頁內嵌播放器」
                     const card = document.createElement('a');
                     card.href = video.linkUrl;
-                    card.target = '_blank';
-                    card.rel = 'noopener noreferrer';
-                    card.className = 'group bg-white dark:bg-zinc-900 rounded-xl border border-cream-border dark:border-zinc-800 overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-stone-200/70 dark:hover:shadow-black/40 focus:outline-none focus:ring-2 focus:ring-amber-400';
+                    card.className = `group bg-white dark:bg-zinc-900 rounded-xl border overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-stone-200/80 dark:hover:shadow-black/40 focus:outline-none focus:ring-2 focus:ring-[#D97706] cursor-pointer ${
+                        isPlaying 
+                            ? 'border-[#D97706] ring-2 ring-[#D97706]/30' 
+                            : 'border-[#E7E2D8] dark:border-zinc-800'
+                    }`;
+
+                    card.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        openInlinePlayer(video);
+                        renderVideoGrid();
+                        lucide.createIcons();
+                    });
 
                     card.innerHTML = `
                         <!-- 上半部圖片區：16:9 比例 -->
@@ -650,49 +873,49 @@
                                 src="${video.imageUrl}" 
                                 alt="${video.title}" 
                                 loading="lazy"
-                                onerror="this.src='https://placehold.co/800x450/EAE7E0/57534E?text=Video+Thumbnail'"
+                                onerror="this.src='https://placehold.co/800x450/E7E2D8/57534E?text=Video+Thumbnail'"
                                 class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                             >
                             <!-- 懸停時的微暗遮罩與播放圖示提示 -->
-                            <div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                                <div class="w-10 h-10 rounded-full bg-white/90 text-stone-900 flex items-center justify-center opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 transition-all shadow-md">
+                            <div class="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/20 transition-colors flex items-center justify-center">
+                                <div class="w-10 h-10 rounded-full bg-white/95 text-[#D97706] flex items-center justify-center opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 transition-all shadow-md">
                                     <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
                                 </div>
                             </div>
 
-                            <!-- 左上角亮黃色或深色小標籤 -->
-                            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[11px] font-bold tracking-wide shadow-xs ${tagColorClass}">
+                            <!-- 左上角分類小標籤 (依主題顯示中國傳統協調色系) -->
+                            <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold tracking-wide shadow-xs ${tagColorClass}">
                                 ${video.tag}
                             </span>
 
-                            <!-- 右上角已觀看標記按鈕 (可點擊切換狀態) -->
+                            <!-- 右上角已觀看標記按鈕 (可點擊切換狀態，琥珀暖橘 #D97706) -->
                             <button 
                                 type="button"
                                 title="${isWatched ? '標記為未觀看' : '標記為已觀看'}"
                                 class="watch-toggle-btn absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center transition-all z-10 ${
                                     isWatched 
-                                        ? 'bg-emerald-500 text-white shadow-sm' 
-                                        : 'bg-black/50 text-white/85 opacity-0 group-hover:opacity-100 hover:bg-black/75'
+                                        ? 'bg-[#D97706] text-white shadow-sm' 
+                                        : 'bg-stone-900/50 text-white/90 opacity-0 group-hover:opacity-100 hover:bg-stone-900/75'
                                 }"
                             >
                                 <i data-lucide="check" class="w-3.5 h-3.5 stroke-[2.5]"></i>
                             </button>
 
-                            <!-- 右下角半透明黑底時間長度標籤 -->
-                            <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-medium tracking-wider backdrop-blur-2xs">
+                            <!-- 右下角半透明深色時間長度標籤 -->
+                            <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-stone-900/80 text-white text-[11px] font-medium tracking-wider backdrop-blur-2xs">
                                 ${video.duration}
                             </span>
                         </div>
 
                         <!-- 下半部文字區 -->
                         <div class="p-3.5 flex-1 flex flex-col justify-between">
-                            <h3 class="font-bold text-[14px] leading-snug text-stone-800 dark:text-zinc-100 line-clamp-2 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
+                            <h3 class="font-bold text-[14px] leading-snug text-[#2C2621] dark:text-zinc-100 line-clamp-2 group-hover:text-[#B45309] dark:group-hover:text-amber-400 transition-colors">
                                 ${video.title}
                             </h3>
                             
-                            <div class="mt-3 pt-2.5 border-t border-stone-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-stone-400 dark:text-zinc-400">
-                                <span class="flex items-center gap-1">
-                                    <span class="w-1.5 h-1.5 rounded-full ${isWatched ? 'bg-emerald-500' : 'bg-stone-300 dark:bg-zinc-600'}"></span>
+                            <div class="mt-3 pt-2.5 border-t border-stone-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-[#6B635B] dark:text-zinc-400">
+                                <span class="flex items-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full ${isWatched ? 'bg-[#D97706]' : 'bg-stone-300 dark:bg-zinc-600'}"></span>
                                     ${isWatched ? '已觀看' : (video.status || '已發布')}
                                 </span>
                                 <span class="flex items-center gap-1">
@@ -727,30 +950,37 @@
                 document.getElementById('progress-watched-count').textContent = stats.watched;
                 document.getElementById('progress-total-count').textContent = stats.total;
 
-                // 更新「接下來觀看」推薦清單 (優先挑選尚未觀看的 3 部影片)
+                // 更新「接下來觀看」推薦清單 (僅從未隱藏的影片中挑選)
                 const upNextContainer = document.getElementById('up-next-list');
                 upNextContainer.innerHTML = '';
 
-                const unwatched = videoData.filter(v => !watchedState[v.id]);
-                const recommendations = (unwatched.length >= 3 ? unwatched : videoData).slice(0, 3);
+                const visibleVideos = getVisibleVideos();
+                const unwatched = visibleVideos.filter(v => !watchedState[v.id]);
+                const recommendations = (unwatched.length >= 3 ? unwatched : visibleVideos).slice(0, 3);
 
                 recommendations.forEach(item => {
                     const link = document.createElement('a');
                     link.href = item.linkUrl;
-                    link.target = '_blank';
-                    link.rel = 'noopener noreferrer';
-                    link.className = 'group flex items-start gap-2.5 p-1.5 -mx-1.5 rounded-lg hover:bg-cream-bg dark:hover:bg-zinc-800/70 transition-colors';
+                    link.className = 'group flex items-start gap-2.5 p-1.5 -mx-1.5 rounded-lg hover:bg-[#FAF7F2] dark:hover:bg-zinc-800/70 transition-colors cursor-pointer';
+
+                    // 點擊右側推薦項目同樣開啟同頁內嵌播放器並平滑捲動到頂部
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        openInlinePlayer(item);
+                        renderVideoGrid();
+                        lucide.createIcons();
+                    });
 
                     link.innerHTML = `
-                        <div class="relative w-20 aspect-video rounded-md overflow-hidden bg-stone-100 dark:bg-zinc-800 shrink-0 border border-cream-border/60 dark:border-zinc-700">
+                        <div class="relative w-20 aspect-video rounded-md overflow-hidden bg-stone-100 dark:bg-zinc-800 shrink-0 border border-[#E7E2D8] dark:border-zinc-700">
                             <img src="${item.imageUrl}" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200">
-                            <span class="absolute bottom-0.5 right-0.5 px-1 bg-black/75 text-white text-[9px] rounded-xs">${item.duration}</span>
+                            <span class="absolute bottom-0.5 right-0.5 px-1 bg-stone-900/80 text-white text-[9px] rounded-xs">${item.duration}</span>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <h4 class="text-xs font-semibold text-stone-700 dark:text-zinc-200 line-clamp-2 leading-snug group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
+                            <h4 class="text-xs font-semibold text-[#2C2621] dark:text-zinc-200 line-clamp-2 leading-snug group-hover:text-[#B45309] dark:group-hover:text-amber-400 transition-colors">
                                 ${item.title}
                             </h4>
-                            <span class="inline-block text-[10px] text-stone-400 mt-1">${item.tag}</span>
+                            <span class="inline-block text-[10px] text-[#6B635B] mt-1">${item.tag}</span>
                         </div>
                     `;
                     upNextContainer.appendChild(link);
@@ -764,6 +994,19 @@
                 renderRightSidebar();
                 lucide.createIcons();
             }
+
+            // 綁定播放器控制按鈕事件
+            document.getElementById('close-player-btn').addEventListener('click', () => {
+                closeInlinePlayer();
+                renderVideoGrid();
+                lucide.createIcons();
+            });
+
+            document.getElementById('player-mark-watched-btn').addEventListener('click', (e) => {
+                if (currentPlayingVideoId) {
+                    toggleWatched(currentPlayingVideoId, e);
+                }
+            });
 
             // 搜尋框即時監聽
             const searchInput = document.getElementById('search-input');

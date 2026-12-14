@@ -732,37 +732,40 @@
                 renderAll();
             }
 
-            // 計算特定分類的影片數量與完成百分比（僅計算 hidden !== true 的可見項目）
-            function getCategoryStats(catId) {
-                const visibleVideos = getVisibleVideos();
-                const list = catId === 'all' 
-                    ? visibleVideos 
-                    : visibleVideos.filter(v => v.category === catId);
-                const total = list.length;
-                const watched = list.filter(v => watchedState[v.id]).length;
-                const percent = total === 0 ? 0 : Math.round((watched / total) * 100);
-                return { total, watched, percent };
-            }
-
-            // 依據標籤文字回傳「中國傳統低飽和協調色系」
+            // 優先依據 tagStyle 決定顏色，其次依據標籤文字回傳「中國傳統低飽和協調色系」
             function getTagBadgeClass(video) {
+                const style = (video.tagStyle || '').trim().toLowerCase();
                 const tag = (video.tag || '').trim();
-                if (tag === 'AI 音樂') {
+  
+                // 1. 優先判斷你手動設定的 tagStyle
+                if (style === 'indigo') {
+                    return 'bg-[#1E40AF] text-white'; // 深靛藍 #1E40AF
+                }
+                if (style === 'dark') {
+                    return 'bg-stone-900/90 text-white'; // 墨韻黑
+                }
+                if (style === 'teal' || style === 'green') {
                     return 'bg-[#0F766E] text-white'; // 深青綠 #0F766E
+                }
+
+                // 2. 若未指定 tagStyle，則自動依分類文字配對顏色
+                if (tag === '中國古風音樂' || tag === 'AI 音樂') {
+                    return 'bg-[#1E40AF] text-white'; // 深靛藍 #1E40AF
                 }
                 if (tag === '中國古代小說') {
                     return 'bg-[#B45309] text-white'; // 琉璃琥珀金 #B45309
                 }
                 if (tag === '大數據分析') {
-                    return 'bg-[#1E40AF] text-white'; // 深靛藍 #1E40AF
+                    return 'bg-[#334155] text-white'; // 深黛藍灰
                 }
                 if (tag === '淨零永續') {
                     return 'bg-[#15803D] text-white'; // 松柏綠 #15803D
                 }
-                // 其他標籤的協調預設色（琥珀暖橘）
-                return 'bg-[#D97706] text-white';
-            }
 
+                // 3. 其他標籤的協調預設色（琥珀暖橘）
+                return 'bg-[#D97706] text-white';
+            }    
+           
             // 1. 渲染左側「系列主題」分類選單
             function renderCategories() {
                 const container = document.getElementById('category-list');

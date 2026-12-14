@@ -98,8 +98,8 @@
             { id: "all", name: "全部精選影音" },
             { id: "ai-audiovisual", name: "中國古風音樂" },
             { id: "ai-novel", name: "中國古代小說" },
-           // { id: "data-sci", name: "大數據處理與分析" },       <-- 在最前面加上 // 就會暫時隱藏
-           // { id: "net-zero", name: "淨零碳排與永續管理" }      <-- 在最前面加上 // 就會暫時隱藏
+         // { id: "data-sci", name: "大數據處理與分析" },
+         // { id: "net-zero", name: "淨零碳排與永續管理" }
         ];
 
         /**
@@ -421,8 +421,8 @@
                         <!-- 播放器頂部狀態列 -->
                         <div class="px-4 py-2.5 bg-[#FAF7F2] dark:bg-zinc-800/80 border-b border-[#E7E2D8] dark:border-zinc-800 flex items-center justify-between gap-3">
                             <div class="flex items-center gap-2 min-w-0">
-                                <span id="player-tag-badge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-[#0F766E] text-white shrink-0">
-                                    AI 音樂
+                                <span id="player-tag-badge" class="px-2 py-0.5 rounded text-[11px] font-bold bg-[#15803D] text-white shrink-0">
+                                    中國古風音樂
                                 </span>
                                 <span id="player-mode-label" class="text-xs font-medium text-[#6B635B] dark:text-zinc-400 truncate">
                                     正在播放
@@ -744,23 +744,34 @@
                 return { total, watched, percent };
             }
 
-            // 依據標籤文字回傳「中國傳統低飽和協調色系」
+            // 依據 tagStyle 與標籤文字雙重判斷，回傳「中國傳統低飽和協調色系」
             function getTagBadgeClass(video) {
                 const tag = (video.tag || '').trim();
-                if (tag === 'AI 音樂') {
-                    return 'bg-[#0F766E] text-white'; // 深青綠 #0F766E
+                const style = (video.tagStyle || '').trim().toLowerCase();
+
+                // 1. 中國古風音樂 / AI 音樂，或指定 green / teal 時顯示沈穩松柏綠 / 深青綠
+                if (
+                    tag === '中國古風音樂' ||
+                    tag === 'AI 音樂' ||
+                    tag === '淨零永續' ||
+                    style === 'green' ||
+                    style === 'teal'
+                ) {
+                    return 'bg-[#15803D] text-white'; // 中國傳統松柏綠 #15803D
                 }
-                if (tag === '中國古代小說') {
-                    return 'bg-[#B45309] text-white'; // 琉璃琥珀金 #B45309
-                }
-                if (tag === '大數據分析') {
+
+                // 2. 指定 indigo 或大數據分析時顯示深靛藍
+                if (style === 'indigo' || tag === '大數據分析') {
                     return 'bg-[#1E40AF] text-white'; // 深靛藍 #1E40AF
                 }
-                if (tag === '淨零永續') {
-                    return 'bg-[#15803D] text-white'; // 松柏綠 #15803D
+
+                // 3. 指定 dark 時顯示墨韻黑
+                if (style === 'dark') {
+                    return 'bg-stone-900/90 text-white'; // 墨韻黑
                 }
-                // 其他標籤的協調預設色（琥珀暖橘）
-                return 'bg-[#D97706] text-white';
+
+                // 4. 中國古代小說或其他預設情況維持琉璃琥珀金
+                return 'bg-[#B45309] text-white'; // 琉璃琥珀金 #B45309
             }
 
             // 1. 渲染左側「系列主題」分類選單

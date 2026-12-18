@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>海洋方塊探索者：深海遺跡大挑戰 | OCEAN BLOCK EXPLORER</title>
+    <style>
+        :root {
+            --bg-dark: #031B34;
+            --bg-mid: #064F73;
+            --aqua-cyan: #19C5C8;
+            --coral-orange: #FF8066;
+            --crystal-purple: #9975FF;
+            --pearl-white: #E9FFFF;
+            --glass-bg: rgba(6, 35, 65, 0.65);
+            --glass-border: rgba(25, 197, 200, 0.4);
+            --glass-glow: rgba(25, 197, 200, 0.2);
+            --text-main: #E9FFFF;
+            --text-gold: #FFE066;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif, 'Microsoft JhengHei';
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 20%, #08608a 0%, #031B34 60%, #010c1a 100%);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .ocean-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        /* 神秘海面強光動態特效 */
+        .light-shafts {
+            position: absolute;
+            top: -30%;
+            left: -10%;
+            width: 120%;
+            height: 160%;
+            background: repeating-linear-gradient(
+                55deg,
+                rgba(25, 197, 200, 0.08) 0%,
+                rgba(25, 197, 200, 0.08) 8%,
+                transparent 8%,
+                transparent 18%
+            );
+            filter: blur(8px);
+            animation: lightShift 18s ease-in-out infinite alternate;
+        }
+
+        @keyframes lightShift {
+            0% { transform: skewX(-5deg) translateX(-2%); opacity: 0.6; }
+            100% { transform: skewX(8deg) translateX(3%); opacity: 0.9; }
+        }
+
+        /* 氣泡動態容器 */
+        .bubbles-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .bubble {
+            position: absolute;
+            bottom: -30px;
+            background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.9), rgba(25, 197, 200, 0.2));
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            animation: floatBubble linear infinite;
+        }
+
+        @keyframes floatBubble {
+            0% { transform: translateY(0) scale(1); opacity: 0; }
+            10% { opacity: 0.7; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(-105vh) scale(1.4); opacity: 0; }
+        }
+
+        /* 遠景海底剪影與微粒 */
+        .deep-sea-silhouette {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 180px;
+            background: radial-gradient(ellipse at bottom, rgba(3, 27, 52, 0.9) 0%, rgba(1, 12, 26, 0.95) 100%);
+            clip-path: polygon(0 40%, 15% 30%, 30% 50%, 45% 25%, 65% 45%, 80% 20%, 100% 35%, 100% 100%, 0 100%);
+            opacity: 0.7;
+        }
+
+        .app-layout {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: stretch;
+            width: 100vw;
+            max-width: 1280px;
+            height: 98vh;
+            padding: 12px;
+            gap: 16px;
+        }
+
+        .panel {
+            flex: 1;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45), inset 0 0 20px var(--glass-glow);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 標題與字體樣式 */
+        .brand-header {
+            text-align: center;
+            margin-bottom: 12px;
+        }
+        
+        .brand-title {
+            font-size: 1.35rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #FFF, var(--aqua-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 12px rgba(25, 197, 200, 0.5);
+            letter-spacing: 1px;
+        }
+
+        .brand-sub {
+            font-size: 0.75rem;
+            color: var(--coral-orange);
+            letter-spacing: 2px;
+            margin-top: 2px;
+            text-transform: uppercase;
+        }
+
+        .brand-tagline {
+            font-size: 0.75rem;
+            color: #A0C8E6;
+            margin-top: 4px;
+            text-align: center;
+            font-style: italic;
+        }
+
+        /* 數據卡片與 HUD 資訊條 */
+        .hud-card {
+            background: rgba(1, 15, 30, 0.6);
+            border-left: 3px solid var(--aqua-cyan);
+            border-radius: 0 8px 8px 0;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3);
+        }
+
+        .hud-label {
+            font-size: 0.75rem;
+            color: #90B4CE;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hud-value {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: var(--pearl-white);
+            text-shadow: 0 0 6px var(--aqua-cyan);
+        }
+
+        .hud-value.highlight {
+            color: var(--text-gold);
+            text-shadow: 0 0 8px rgba(255, 224, 102, 0.6);
+        }
+
+        /* 進度條設計 */
+        .progress-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--aqua-cyan), var(--coral-orange));
+            border-radius: 4px;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 8px var(--aqua-cyan);
+        }
+
+        /* 按鈕群組與客製化樣式 */
+        .btn-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: auto;
+            padding-top: 10px;
+        }
+
+        .game-btn {
+            background: linear-gradient(135deg, #0a5f8a 0%, #03325c 100%);
+            color: #FFF;
+            border: 1px solid var(--aqua-cyan);
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            outline: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+            text-shadow: 0 1px 2px #000;
+        }
+
+        .game-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #1282bd 0%, #064d8c 100%);
+            border-color: #FFF;
+            box-shadow: 0 0 15px var(--aqua-cyan);
+            transform: translateY(-2px);
+        }
+
+        .game-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .game-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            border-color: #446688;
+            box-shadow: none;
+        }
+
+        /* 中央遊戲區與 Canvas 封裝 */
+        .stage-container {
+            flex: 0 0 auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        #mainCanvas {
+            background: rgba(1, 10, 22, 0.85);
+            border: 2px solid var(--aqua-cyan);
+            border-radius: 8px;
+            box-shadow: 0 0 35px rgba(25, 197, 200, 0.35), inset 0 0 30px rgba(0,0,0,0.8);
+            height: 94vh;
+            max-height: 850px;
+            display: block;
+        }
+
+        #nextCanvas {
+            background: rgba(1, 10, 22, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            margin: 6px auto;
+            display: block;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* 全畫面遮罩與選單 Overlay */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(2, 18, 38, 0.88);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            border-radius: 8px;
+            text-align: center;
+            padding: 24px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+        }
+
+        .overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .overlay-title {
+            font-size: 2.2rem;
+            color: var(--text-gold);
+            text-shadow: 0 0 15px rgba(255, 224, 102, 0.8);
+            margin-bottom: 12px;
+        }
+
+        .overlay-desc {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: var(--pearl-white);
+            margin-bottom: 24px;
+            max-width: 80%;
+        }
+
+        /* 音效切換鈕 */
+        #audioToggle {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(6, 35, 65, 0.8);
+            border: 1px solid var(--aqua-cyan);
+            color: #FFF;
+            font-size: 1.2rem;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            transition: transform 0.2s;
+        }
+
+        #audioToggle:hover {
+            transform: scale(1.1);
+        }
+
+        /* 消除時浮動文字 */
+        .floating-notice {
+            position: absolute;
+            color: #FFF;
+            font-size: 1.6rem;
+            font-weight: 900;
+            text-shadow: 0 0 10px var(--aqua-cyan), 0 0 20px #FFF;
+            pointer-events: none;
+            z-index: 40;
+            animation: floatNotice 1.4s ease-out forwards;
+        }
+
+        @keyframes floatNotice {
+            0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+            20% { transform: translate(-50%, -20px) scale(1.25); opacity: 1; }
+            80% { transform: translate(-50%, -50px) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -75px) scale(0.8); opacity: 0; }
+        }
+
+        .controls-list {
+            font-size: 0.8rem;
+            color: #A0C8E6;
+            line-height: 1.8;
+            margin-top: 8px;
+        }
+
+        .key-badge {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            padding: 2px 6px;
+            color: #FFF;
+            font-weight: bold;
+        }
+
+        /* 響應式佈局 (Mobile & Tablet) */
+        @media (max-width: 960px) {
+            .app-layout {
+                flex-direction: row;
+                flex-wrap: wrap;
+                overflow-y: auto;
+                height: auto;
+                max-height: 100vh;
+            }
+            .stage-container {
+                width: 100%;
+                order: -1;
+                margin-bottom: 10px;
+            }
+            #mainCanvas {
+                height: 72vh;
+            }
+            .panel {
+                min-width: 280px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 動態背景層 -->
+    <div class="ocean-background">
+        <div class="light-shafts"></div>
+        <div class="bubbles-container" id="bubblesContainer"></div>
+        <div class="deep-sea-silhouette"></div>
+    </div>
+
+    <!-- 音效切換獨立按鈕 -->
+    <button id="audioToggle" title="音效開/關">🔊</button>
+
+    <!-- 主要三欄版面架構 -->
+    <div class="app-layout">
+
+        <!-- 左側面板：任務與探索說明 -->
+        <div class="panel">
+            <div class="brand-header">
+                <div class="brand-title">海洋方塊探索者</div>
+                <div class="brand-sub">OCEAN BLOCK EXPLORER</div>
+                <div class="brand-tagline">「排列海洋能量方塊，深入未知海域，尋找失落的深海文明！」</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>目前探測海域</span> <span id="ui-level-num">LEVEL 1</span></div>
+                <div class="hud-value" id="ui-sea-name">珊瑚礁前哨站</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>本關過關目標分數</span></div>
+                <div class="hud-value highlight" id="ui-target-score">1,000 分</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>本關達成進度</span> <span id="ui-progress-pct">0%</span></div>
+                <div class="hud-value" id="ui-level-score-ratio">0 / 1,000</div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="ui-progress-fill"></div>
+                </div>
+            </div>
+
+            <div class="controls-list">
+                <div><span class="key-badge">⬅️</span> <span class="key-badge">➡️</span> 向左 / 向右移動</div>
+                <div><span class="key-badge">⬆️</span> 旋轉方塊</div>
+                <div><span class="key-badge">⬇️</span> 加速下落 (+1分)</div>
+                <div><span class="key-badge">空白鍵</span> 立即落到底部 (+2分/格)</div>
+                <div><span class="key-badge">P</span> 暫停 / 繼續遊戲</div>
+                <div><span class="key-badge">R</span> 重新開始探索</div>
+            </div>
+
+            <div class="btn-stack">
+                <button class="game-btn" id="btnStart">開始遊戲</button>
+                <button class="game-btn" id="btnPause" disabled>暫停探索</button>
+                <button class="game-btn" id="btnRestart">重新探索</button>
+            </div>
+        </div>
+
+        <!-- 中央主遊戲畫布與 Overlay 區域 -->
+        <div class="stage-container">
+            <canvas id="mainCanvas"></canvas>
+
+            <!-- 各種狀態彈出視窗 -->
+            <div id="overlayStart" class="overlay active">
+                <div class="overlay-title">準備啟航深海探索</div>
+                <div class="overlay-desc">點擊左側「開始遊戲」按鈕啟動潛航艙！<br>排列海洋能量方塊，挑戰二十層神秘海域。</div>
+            </div>
+
+            <div id="overlayPause" class="overlay">
+                <div class="overlay-title">深海探測暫停</div>
+                <div class="overlay-desc">探索儀器冷卻中，按下 P 鍵或「繼續探索」恢復任務。</div>
+            </div>
+
+            <div id="overlayLevelUp" class="overlay">
+                <div class="overlay-title" id="lvlUpTitle" style="color: var(--aqua-cyan);">LEVEL UP！</div>
+                <div class="overlay-desc" id="lvlUpDesc">正在下潛至更深海域...</div>
+            </div>
+
+            <div id="overlayGameOver" class="overlay">
+                <div class="overlay-title" style="color: var(--coral-orange);">深海探索中斷！</div>
+                <div class="overlay-desc">探測艙容量已滿，請重新整理海洋方塊後再次挑戰。<br><br>最終總分：<span id="endScore" style="color:var(--text-gold); font-weight:bold;">0</span></div>
+            </div>
+
+            <div id="overlayWin" class="overlay">
+                <div class="overlay-title" style="color: var(--text-gold);">恭喜通關！成為探索大師</div>
+                <div class="overlay-desc">恭喜完成所有深海探索任務！<br>你已成功突破 20 層海域，解開亞特蘭提斯古代文明的終極秘密！<br><br>最終總分：<span id="winScore" style="color:var(--aqua-cyan); font-weight:bold;">0</span></div>
+            </div>
+        </div>
+
+        <!-- 右側面板：探索儀表板與預覽區 -->
+        <div class="panel">
+            <div class="brand-header">
+                <div class="brand-title" style="font-size: 1.1rem;">探索儀表板</div>
+                <div class="brand-sub">STATISTICS HUD</div>
+            </div>
+
+            <div style="text-align: center; margin-bottom: 8px;">
+                <div style="font-size: 0.75rem; color: #90B4CE; margin-bottom: 4px;">下一個海洋方塊</div>
+                <canvas id="nextCanvas" width="110" height="110"></canvas>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>累積總分數</span></div>
+                <div class="hud-value highlight" id="ui-total-score">0</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>歷史最高分</span></div>
+                <div class="hud-value" id="ui-best-score">0</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>目前探索深度</span></div>
+                <div class="hud-value" id="ui-depth">100 公尺</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>目前 SPEED / 間隔</span></div>
+                <div class="hud-value" id="ui-speed-desc">1.00× (850ms)</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>累積消除列數</span></div>
+                <div class="hud-value" id="ui-total-lines">0 列</div>
+            </div>
+
+            <div class="hud-card">
+                <div class="hud-label"><span>當前連擊狀態</span></div>
+                <div class="hud-value" id="ui-combo-count" style="color: var(--coral-orange);">0 Combo</div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // 遊戲網格規格 (經典 10x20)
+    const COLS = 10;
+    const ROWS = 20;
+
+    // 20個關卡資料定義 (嚴格符合獨立分數關卡制需求)
+    const LEVEL_DATA = [
+        { level: 1, name: "珊瑚礁前哨站", speed: "1.00×", interval: 850, targetScore: 1000, depth: 100 },
+        { level: 2, name: "熱帶魚群航道", speed: "1.10×", interval: 770, targetScore: 1300, depth: 300 },
+        { level: 3, name: "珍珠貝殼海灣", speed: "1.22×", interval: 700, targetScore: 1650, depth: 550 },
+        { level: 4, name: "沉船寶藏區", speed: "1.34×", interval: 630, targetScore: 2050, depth: 850 },
+        { level: 5, name: "藍洞入口", speed: "1.49×", interval: 570, targetScore: 2500, depth: 1200 },
+        { level: 6, name: "海草迷宮", speed: "1.65×", interval: 515, targetScore: 3000, depth: 1600 },
+        { level: 7, name: "水母發光森林", speed: "1.82×", interval: 465, targetScore: 3600, depth: 2100 },
+        { level: 8, name: "深海火山帶", speed: "2.02×", interval: 420, targetScore: 4300, depth: 2700 },
+        { level: 9, name: "巨型海獸領域", speed: "2.24×", interval: 380, targetScore: 5100, depth: 3400 },
+        { level: 10, name: "深海水晶洞穴", speed: "2.49×", interval: 340, targetScore: 6000, depth: 4200 },
+        { level: 11, name: "古代石門遺址", speed: "2.74×", interval: 310, targetScore: 7000, depth: 5100 },
+        { level: 12, name: "黑暗海溝入口", speed: "3.04×", interval: 280, targetScore: 8100, depth: 6100 },
+        { level: 13, name: "發光生物禁區", speed: "3.37×", interval: 252, targetScore: 9300, depth: 7200 },
+        { level: 14, name: "深淵洋流通道", speed: "3.73×", interval: 228, targetScore: 10600, depth: 8400 },
+        { level: 15, name: "失落神殿外圍", speed: "4.15×", interval: 205, targetScore: 12000, depth: 9700 },
+        { level: 16, name: "亞特蘭提斯城門", speed: "4.60×", interval: 185, targetScore: 13500, depth: 11100 },
+        { level: 17, name: "遠古能源核心", speed: "5.08×", interval: 167, targetScore: 15100, depth: 12600 },
+        { level: 18, name: "無光深淵海域", speed: "5.67×", interval: 150, targetScore: 16800, depth: 14200 },
+        { level: 19, name: "深海王者試煉", speed: "6.30×", interval: 135, targetScore: 18600, depth: 16000 },
+        { level: 20, name: "海洋探索大師殿堂", speed: "7.08×", interval: 120, targetScore: 20500, depth: 18000 }
+    ];
+
+    // 七種方塊形狀與海洋主題質感顏色定義
+    const BLOCK_THEMES = [
+        null, // 0 = 空格
+        { type: 'I', name: '深海藍水晶', main: '#00D8FF', grad: ['#A0F0FF', '#00D8FF', '#0077B6'], border: '#E0FAFF' },
+        { type: 'O', name: '黃金珍珠', main: '#FFD700', grad: ['#FFF8DC', '#FFD700', '#DAA520'], border: '#FFFFF0' },
+        { type: 'T', name: '紫色珊瑚', main: '#B15EFF', grad: ['#E8D0FF', '#B15EFF', '#6A0DAD'], border: '#F5ECFF' },
+        { type: 'S', name: '翠綠海草', main: '#00E676', grad: ['#B9F6CA', '#00E676', '#008744'], border: '#E8F5E9' },
+        { type: 'Z', name: '紅色火珊瑚', main: '#FF5252', grad: ['#FFCDD2', '#FF5252', '#C62828'], border: '#FFEBEE' },
+        { type: 'J', name: '藍色貝殼', main: '#2979FF', grad: ['#82B1FF', '#2979FF', '#1565C0'], border: '#E8EAF6' },
+        { type: 'L', name: '橘色海星', main: '#FF9100', grad: ['#FFE0B2', '#FF9100', '#E65100'], border: '#FFF3E0' }
+    ];
+
+    const TETROMINO_SHAPES = [
+        [],
+        [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // I
+        [[2,2],[2,2]],                             // O
+        [[0,3,0],[3,3,3],[0,0,0]],                 // T
+        [[0,4,4],[4,4,0],[0,0,0]],                 // S
+        [[5,5,0],[0,5,5],[0,0,0]],                 // Z
+        [[6,0,0],[6,6,6],[0,0,0]],                 // J
+        [[0,0,7],[7,7,7],[0,0,0]]                  // L
+    ];
+
+    // 原生 Web Audio API 音效生成器 (無外部檔)
+    let audioCtx = null;
+    let isAudioMuted = false;
+
+    function initAudio() {
+        if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    function playSound(type) {
+        if (isAudioMuted || !audioCtx) return;
+        try {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            switch (type) {
+                case 'move':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(480, now + 0.04);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+                    osc.start(now);
+                    osc.stop(now + 0.04);
+                    break;
+
+                case 'rotate':
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(500, now);
+                    osc.frequency.exponentialRampToValueAtTime(350, now + 0.05);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                    break;
+
+                case 'drop':
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(180, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.08);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                    break;
+
+                case 'clear':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                    break;
+
+                case 'levelup':
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.linearRampToValueAtTime(880, now + 0.35);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                    break;
+
+                case 'gameover':
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.linearRampToValueAtTime(70, now + 0.6);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                    break;
+
+                case 'win':
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.15);
+                    osc.frequency.setValueAtTime(783.99, now + 0.3);
+                    osc.frequency.setValueAtTime(1046.50, now + 0.45);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+                    osc.start(now);
+                    osc.stop(now + 0.8);
+                    break;
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    // 核心 State 物件
+    let gameState = {
+        status: 'START', // START, PLAYING, PAUSED, LEVEL_UP, GAMEOVER, WIN
+        board: [],
+        currentPiece: null,
+        nextPiece: null,
+        level: 1,
+        totalScore: 0,
+        levelScore: 0,
+        bestScore: parseInt(localStorage.getItem('ocean_explorer_best') || '0', 10),
+        linesCleared: 0,
+        combo: 0,
+        dropCounter: 0,
+        lastTime: 0,
+        animFrameId: null,
+        bag: []
+    };
+
+    // Canvas 與 DOM 參考
+    const mainCanvas = document.getElementById('mainCanvas');
+    const mainCtx = mainCanvas.getContext('2d');
+    const nextCanvas = document.getElementById('nextCanvas');
+    const nextCtx = nextCanvas.getContext('2d');
+    const stageContainer = document.querySelector('.stage-container');
+
+    let cellSize = 30;
+
+    // 取得 7-Bag 隨機產生器 (保證方塊分佈公平)
+    function getNextPieceFromBag() {
+        if (gameState.bag.length === 0) {
+            gameState.bag = [1, 2, 3, 4, 5, 6, 7];
+            for (let i = gameState.bag.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [gameState.bag[i], gameState.bag[j]] = [gameState.bag[j], gameState.bag[i]];
+            }
+        }
+        const id = gameState.bag.pop();
+        const shape = TETROMINO_SHAPES[id].map(row => [...row]);
+        return {
+            id,
+            matrix: shape,
+            pos: { x: Math.floor(COLS / 2) - Math.floor(shape[0].length / 2), y: 0 }
+        };
+    }
+
+    // 自適應 Canvas 尺寸調整
+    function resizeCanvas() {
+        const parentHeight = stageContainer.clientHeight || window.innerHeight * 0.94;
+        const targetHeight = Math.min(parentHeight * 0.95, 850);
+        const targetWidth = targetHeight / 2; // 10:20 剛好 1:2
+
+        mainCanvas.height = targetHeight;
+        mainCanvas.width = targetWidth;
+        cellSize = mainCanvas.width / COLS;
+
+        render();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function createEmptyBoard() {
+        return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
+    }
+
+    // 繪製單一海洋水晶方塊 (質感情境 Rendering)
+    function drawBlock(ctx, x, y, size, typeId, isGhost = false) {
+        if (typeId === 0) return;
+        const theme = BLOCK_THEMES[typeId];
+        const padding = size * 0.05;
+        const drawX = x + padding;
+        const drawY = y + padding;
+        const drawSize = size - padding * 2;
+        const radius = size * 0.15;
+
+        ctx.save();
+        if (isGhost) {
+            ctx.globalAlpha = 0.25;
+            ctx.strokeStyle = theme.main;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(drawX, drawY, drawSize, drawSize);
+            ctx.restore();
+            return;
+        }
+
+        // 建立微立體水晶漸層
+        const grad = ctx.createLinearGradient(drawX, drawY, drawX + drawSize, drawY + drawSize);
+        grad.addColorStop(0, theme.grad[0]);
+        grad.addColorStop(0.5, theme.grad[1]);
+        grad.addColorStop(1, theme.grad[2]);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(drawX, drawY, drawSize, drawSize, radius);
+        ctx.fill();
+
+        // 繪製高光邊線與海洋水波質感
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.beginPath();
+        ctx.roundRect(drawX + 2, drawY + 2, drawSize - 4, drawSize * 0.35, [radius, radius, 0, 0]);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawMatrix(matrix, offset, context = mainCtx, size = cellSize, isGhost = false) {
+        matrix.forEach((row, y) => {
+            row.forEach((val, x) => {
+                if (val !== 0) {
+                    drawBlock(context, (x + offset.x) * size, (y + offset.y) * size, size, val, isGhost);
+                }
+            });
+        });
+    }
+
+    function renderNextPreview() {
+        nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+        if (!gameState.nextPiece) return;
+
+        const m = gameState.nextPiece.matrix;
+        const previewSize = 22;
+        const offsetX = (nextCanvas.width - m[0].length * previewSize) / 2 / previewSize;
+        const offsetY = (nextCanvas.height - m.length * previewSize) / 2 / previewSize;
+
+        drawMatrix(m, { x: offsetX, y: offsetY }, nextCtx, previewSize);
+    }
+
+    function render() {
+        mainCtx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+
+        // 繪製網格輔助線
+        mainCtx.strokeStyle = 'rgba(25, 197, 200, 0.08)';
+        mainCtx.lineWidth = 1;
+        for (let r = 0; r <= ROWS; r++) {
+            mainCtx.beginPath();
+            mainCtx.moveTo(0, r * cellSize);
+            mainCtx.lineTo(mainCanvas.width, r * cellSize);
+            mainCtx.stroke();
+        }
+        for (let c = 0; c <= COLS; c++) {
+            mainCtx.beginPath();
+            mainCtx.moveTo(c * cellSize, 0);
+            mainCtx.lineTo(c * cellSize, mainCanvas.height);
+            mainCtx.stroke();
+        }
+
+        // 繪製固定盤面方塊
+        drawMatrix(gameState.board, { x: 0, y: 0 });
+
+        // 繪製目前方塊與落點預測 (Ghost Piece)
+        if (gameState.currentPiece && gameState.status === 'PLAYING') {
+            const ghost = {
+                matrix: gameState.currentPiece.matrix,
+                pos: { x: gameState.currentPiece.pos.x, y: gameState.currentPiece.pos.y }
+            };
+            while (!checkCollision(gameState.board, ghost)) {
+                ghost.pos.y++;
+            }
+            ghost.pos.y--;
+
+            // 繪製落點影子
+            drawMatrix(ghost.matrix, ghost.pos, mainCtx, cellSize, true);
+            // 繪製控制中的實體方塊
+            drawMatrix(gameState.currentPiece.matrix, gameState.currentPiece.pos);
+        }
+    }
+
+    function checkCollision(board, piece) {
+        const m = piece.matrix;
+        const o = piece.pos;
+        for (let y = 0; y < m.length; y++) {
+            for (let x = 0; x < m[y].length; x++) {
+                if (m[y][x] !== 0) {
+                    const boardY = y + o.y;
+                    const boardX = x + o.x;
+                    if (boardX < 0 || boardX >= COLS || boardY >= ROWS) {
+                        return true;
+                    }
+                    if (boardY >= 0 && board[boardY] && board[boardY][boardX] !== 0) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    function mergePiece(board, piece) {
+        piece.matrix.forEach((row, y) => {
+            row.forEach((val, x) => {
+                if (val !== 0 && y + piece.pos.y >= 0) {
+                    board[y + piece.pos.y][x + piece.pos.x] = val;
+                }
+            });
+        });
+    }
+
+    function rotateMatrix(matrix, dir) {
+        for (let y = 0; y < matrix.length; y++) {
+            for (let x = 0; x < y; x++) {
+                [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+            }
+        }
+        if (dir > 0) {
+            matrix.forEach(row => row.reverse());
+        } else {
+            matrix.reverse();
+        }
+    }
+
+    function playerRotate(dir = 1) {
+        if (gameState.status !== 'PLAYING') return;
+        const pos = gameState.currentPiece.pos.x;
+        let offset = 1;
+        rotateMatrix(gameState.currentPiece.matrix, dir);
+
+        // 牆踢碰撞修正 (Wall-kick logic)
+        while (checkCollision(gameState.board, gameState.currentPiece)) {
+            gameState.currentPiece.pos.x += offset;
+            offset = -(offset + (offset > 0 ? 1 : -1));
+            if (offset > gameState.currentPiece.matrix[0].length) {
+                rotateMatrix(gameState.currentPiece.matrix, -dir);
+                gameState.currentPiece.pos.x = pos;
+                return;
+            }
+        }
+        playSound('rotate');
+    }
+
+    function playerMove(dir) {
+        if (gameState.status !== 'PLAYING') return;
+        gameState.currentPiece.pos.x += dir;
+        if (checkCollision(gameState.board, gameState.currentPiece)) {
+            gameState.currentPiece.pos.x -= dir;
+        } else {
+            playSound('move');
+        }
+    }
+
+    function playerDrop(isSoft = false) {
+        if (gameState.status !== 'PLAYING') return;
+        gameState.currentPiece.pos.y++;
+        if (checkCollision(gameState.board, gameState.currentPiece)) {
+            gameState.currentPiece.pos.y--;
+            mergePiece(gameState.board, gameState.currentPiece);
+            playSound('drop');
+            if (isSoft) addScore(1);
+            lockPiece();
+        } else if (isSoft) {
+            addScore(1);
+        }
+        gameState.dropCounter = 0;
+    }
+
+    function playerHardDrop() {
+        if (gameState.status !== 'PLAYING') return;
+        let droppedRows = 0;
+        while (!checkCollision(gameState.board, gameState.currentPiece)) {
+            gameState.currentPiece.pos.y++;
+            droppedRows++;
+        }
+        gameState.currentPiece.pos.y--;
+        droppedRows--;
+
+        mergePiece(gameState.board, gameState.currentPiece);
+        playSound('drop');
+        addScore(droppedRows * 2);
+        lockPiece();
+        gameState.dropCounter = 0;
+    }
+
+    function lockPiece() {
+        clearLines();
+        spawnPiece();
+    }
+
+    function spawnPiece() {
+        if (!gameState.nextPiece) gameState.nextPiece = getNextPieceFromBag();
+        gameState.currentPiece = gameState.nextPiece;
+        gameState.nextPiece = getNextPieceFromBag();
+        renderNextPreview();
+
+        // 檢查登頂 Game Over
+        if (checkCollision(gameState.board, gameState.currentPiece)) {
+            triggerGameOver();
+        }
+    }
+
+    function clearLines() {
+        let linesCount = 0;
+        outer: for (let y = gameState.board.length - 1; y >= 0; y--) {
+            for (let x = 0; x < gameState.board[y].length; x++) {
+                if (gameState.board[y][x] === 0) {
+                    continue outer;
+                }
+            }
+            // 消除滿列
+            const row = gameState.board.splice(y, 1)[0].fill(0);
+            gameState.board.unshift(row);
+            linesCount++;
+            y++;
+        }
+
+        if (linesCount > 0) {
+            playSound('clear');
+            gameState.linesCleared += linesCount;
+            gameState.combo++;
+
+            // 基礎消除得分 (基礎分 * level)
+            const baseScores = [0, 100, 300, 600, 1000];
+            let addedScore = baseScores[linesCount] * gameState.level;
+
+            // 連擊加分
+            let comboBonus = 0;
+            if (gameState.combo === 2) comboBonus = 100;
+            else if (gameState.combo === 3) comboBonus = 200;
+            else if (gameState.combo === 4) comboBonus = 350;
+            else if (gameState.combo >= 5) comboBonus = 500;
+
+            addedScore += comboBonus;
+            addScore(addedScore);
+
+            // 浮動中文提示
+            const notices = [
+                ["水流淨化！", "探索路線已清除！"],
+                ["珊瑚能量！", "海洋連擊！"],
+                ["深海連鎖！", "深海能量爆發！"],
+                ["海洋能量大爆發！", "深海大爆發！"]
+            ];
+            const msgList = notices[linesCount - 1];
+            let noticeText = msgList[Math.floor(Math.random() * msgList.length)];
+            if (gameState.combo > 1) {
+                noticeText += ` (${gameState.combo} Combo!)`;
+            }
+            showFloatingNotice(noticeText);
+
+            checkLevelProgression();
+        } else {
+            // 未消除列則重置 Combo
+            gameState.combo = 0;
+            updateUI();
+        }
+    }
+
+    function addScore(pts) {
+        gameState.totalScore += pts;
+        gameState.levelScore += pts;
+
+        if (gameState.totalScore > gameState.bestScore) {
+            gameState.bestScore = gameState.totalScore;
+            localStorage.setItem('ocean_explorer_best', gameState.bestScore.toString());
+        }
+        updateUI();
+    }
+
+    function checkLevelProgression() {
+        const curLevelData = LEVEL_DATA[gameState.level - 1];
+
+        // 檢查當前關卡獨立分數目標
+        if (gameState.levelScore >= curLevelData.targetScore) {
+            if (gameState.level >= 20) {
+                // 通關 20 關終極勝利
+                triggerWin();
+            } else {
+                // 升級關卡
+                triggerLevelUp();
+            }
+        }
+    }
+
+    function triggerLevelUp() {
+        gameState.status = 'LEVEL_UP';
+        playSound('levelup');
+
+        const nextLvlNum = gameState.level + 1;
+        const nextLvlData = LEVEL_DATA[nextLvlNum - 1];
+
+        document.getElementById('lvlUpTitle').textContent = `LEVEL ${nextLvlNum} 達成！`;
+        document.getElementById('lvlUpDesc').innerHTML = `
+            探索區域解鎖：<b style="color:var(--pearl-white)">${nextLvlData.name}</b><br>
+            目標下潛深度：<b style="color:var(--text-gold)">${nextLvlData.depth} 公尺</b><br>
+            過關目標分數：<b style="color:var(--aqua-cyan)">${nextLvlData.targetScore.toLocaleString()} 分</b><br><br>
+            <span style="color:var(--coral-orange); font-size:0.9rem;">⚠️ 警告：深海洋流速度提升至 ${nextLvlData.speed}！</span>
+        `;
+        showOverlay('overlayLevelUp');
+
+        setTimeout(() => {
+            if (gameState.status === 'LEVEL_UP') {
+                gameState.level = nextLvlNum;
+                gameState.levelScore = 0; // 重置本關獨立分數
+                gameState.status = 'PLAYING';
+                hideAllOverlays();
+                updateUI();
+            }
+        }, 2200);
+    }
+
+    function triggerGameOver() {
+        gameState.status = 'GAMEOVER';
+        playSound('gameover');
+        document.getElementById('endScore').textContent = gameState.totalScore.toLocaleString();
+        showOverlay('overlayGameOver');
+        document.getElementById('btnStart').disabled = false;
+        document.getElementById('btnStart').textContent = '重新挑戰';
+        document.getElementById('btnPause').disabled = true;
+    }
+
+    function triggerWin() {
+        gameState.status = 'WIN';
+        playSound('win');
+        document.getElementById('winScore').textContent = gameState.totalScore.toLocaleString();
+        showOverlay('overlayWin');
+        document.getElementById('btnStart').disabled = false;
+        document.getElementById('btnStart').textContent = '再次探索';
+        document.getElementById('btnPause').disabled = true;
+    }
+
+    function updateUI() {
+        const curLvlData = LEVEL_DATA[gameState.level - 1];
+
+        document.getElementById('ui-level-num').textContent = `LEVEL ${gameState.level}`;
+        document.getElementById('ui-sea-name').textContent = curLvlData.name;
+        document.getElementById('ui-target-score').textContent = `${curLvlData.targetScore.toLocaleString()} 分`;
+        document.getElementById('ui-level-score-ratio').textContent = `${gameState.levelScore.toLocaleString()} / ${curLvlData.targetScore.toLocaleString()}`;
+
+        // 計算進度條百分比
+        const pct = Math.min(100, Math.floor((gameState.levelScore / curLvlData.targetScore) * 100));
+        document.getElementById('ui-progress-pct').textContent = `${pct}%`;
+        document.getElementById('ui-progress-fill').style.width = `${pct}%`;
+
+        document.getElementById('ui-total-score').textContent = gameState.totalScore.toLocaleString();
+        document.getElementById('ui-best-score').textContent = gameState.bestScore.toLocaleString();
+        document.getElementById('ui-depth').textContent = `${curLvlData.depth.toLocaleString()} 公尺`;
+        document.getElementById('ui-speed-desc').textContent = `${curLvlData.speed} (${curLvlData.interval}ms)`;
+        document.getElementById('ui-total-lines').textContent = `${gameState.linesCleared} 列`;
+        document.getElementById('ui-combo-count').textContent = `${gameState.combo} Combo`;
+    }
+
+    function showOverlay(overlayId) {
+        document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+        if (overlayId) document.getElementById(overlayId).classList.add('active');
+    }
+
+    function hideAllOverlays() {
+        document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+    }
+
+    function showFloatingNotice(text) {
+        const el = document.createElement('div');
+        el.className = 'floating-notice';
+        el.textContent = text;
+        el.style.left = '50%';
+        el.style.top = '45%';
+        stageContainer.appendChild(el);
+
+        setTimeout(() => {
+            if (stageContainer.contains(el)) stageContainer.removeChild(el);
+        }, 1400);
+    }
+
+    function gameLoop(time = 0) {
+        if (gameState.status === 'PLAYING') {
+            const deltaTime = time - gameState.lastTime;
+            gameState.lastTime = time;
+            gameState.dropCounter += deltaTime;
+
+            const curInterval = LEVEL_DATA[gameState.level - 1].interval;
+            if (gameState.dropCounter > curInterval) {
+                playerDrop(false);
+            }
+        } else {
+            gameState.lastTime = time;
+        }
+
+        render();
+        gameState.animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function startGame() {
+        initAudio();
+        if (gameState.status === 'START' || gameState.status === 'GAMEOVER' || gameState.status === 'WIN') {
+            gameState.board = createEmptyBoard();
+            gameState.totalScore = 0;
+            gameState.levelScore = 0;
+            gameState.linesCleared = 0;
+            gameState.combo = 0;
+            gameState.level = 1;
+            gameState.dropCounter = 0;
+            gameState.bag = [];
+            gameState.nextPiece = null;
+            spawnPiece();
+
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnPause').disabled = false;
+        }
+
+        gameState.status = 'PLAYING';
+        hideAllOverlays();
+        document.getElementById('btnPause').textContent = '暫停探索';
+        updateUI();
+
+        if (!gameState.animFrameId) {
+            gameState.lastTime = performance.now();
+            gameLoop();
+        }
+    }
+
+    function togglePause() {
+        if (gameState.status === 'PLAYING') {
+            gameState.status = 'PAUSED';
+            showOverlay('overlayPause');
+            document.getElementById('btnPause').textContent = '繼續探索';
+        } else if (gameState.status === 'PAUSED') {
+            gameState.status = 'PLAYING';
+            hideAllOverlays();
+            document.getElementById('btnPause').textContent = '暫停探索';
+            gameState.lastTime = performance.now();
+        }
+    }
+
+    function resetGame() {
+        gameState.status = 'START';
+        gameState.board = createEmptyBoard();
+        gameState.currentPiece = null;
+        gameState.nextPiece = null;
+        gameState.totalScore = 0;
+        gameState.levelScore = 0;
+        gameState.linesCleared = 0;
+        gameState.combo = 0;
+        gameState.level = 1;
+        updateUI();
+
+        mainCtx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+        nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+
+        document.getElementById('btnStart').disabled = false;
+        document.getElementById('btnStart').textContent = '開始遊戲';
+        document.getElementById('btnPause').disabled = true;
+        document.getElementById('btnPause').textContent = '暫停探索';
+
+        showOverlay('overlayStart');
+    }
+
+    // 按鈕點擊事件綁定 (含嚴格 blur() 防止空白鍵連帶觸發按鈕)
+    const btnStart = document.getElementById('btnStart');
+    const btnPause = document.getElementById('btnPause');
+    const btnRestart = document.getElementById('btnRestart');
+    const audioToggle = document.getElementById('audioToggle');
+
+    btnStart.addEventListener('click', (e) => { startGame(); e.target.blur(); });
+    btnPause.addEventListener('click', (e) => { togglePause(); e.target.blur(); });
+    btnRestart.addEventListener('click', (e) => { resetGame(); e.target.blur(); });
+
+    audioToggle.addEventListener('click', (e) => {
+        isAudioMuted = !isAudioMuted;
+        e.target.textContent = isAudioMuted ? '🔇' : '🔊';
+        if (!isAudioMuted && !audioCtx) initAudio();
+        e.target.blur();
+    });
+
+    // 防止頁面上所有按鈕吸附 Keydown 焦點
+    document.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('focus', () => btn.blur());
+    });
+
+    // 鍵盤操控綁定
+    document.addEventListener('keydown', (e) => {
+        // 攔截方向鍵與空白鍵滾動行為
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Space'].includes(e.key)) {
+            e.preventDefault();
+        }
+
+        if (e.key.toLowerCase() === 'p') {
+            togglePause();
+            return;
+        }
+
+        if (e.key.toLowerCase() === 'r') {
+            resetGame();
+            return;
+        }
+
+        if (gameState.status !== 'PLAYING') return;
+
+        switch (e.key) {
+            case 'ArrowLeft':
+                playerMove(-1);
+                break;
+            case 'ArrowRight':
+                playerMove(1);
+                break;
+            case 'ArrowUp':
+                playerRotate(1);
+                break;
+            case 'ArrowDown':
+                playerDrop(true);
+                break;
+            case ' ':
+            case 'Space':
+                playerHardDrop();
+                break;
+        }
+    });
+
+    // 背景海洋氣泡動態生成器
+    function createBubbles() {
+        const container = document.getElementById('bubblesContainer');
+        setInterval(() => {
+            if (document.visibilityState === 'hidden') return;
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            const size = Math.random() * 18 + 6;
+            bubble.style.width = `${size}px`;
+            bubble.style.height = `${size}px`;
+            bubble.style.left = `${Math.random() * 100}%`;
+            bubble.style.animationDuration = `${Math.random() * 8 + 6}s`;
+            container.appendChild(bubble);
+
+            setTimeout(() => {
+                if (container.contains(bubble)) container.removeChild(bubble);
+            }, 14000);
+        }, 900);
+    }
+
+    // 初始化執行
+    resizeCanvas();
+    updateUI();
+    createBubbles();
+    render(); // 繪製初始盤面
+</script>
+</body>
+</html>

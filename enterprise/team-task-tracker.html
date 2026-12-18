@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>跨部門任務追蹤看板</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            跨部門任務追蹤看板
+            <span class="text-xs bg-indigo-50 text-indigo-700 font-medium px-2 py-0.5 rounded-full border border-indigo-200 hidden sm:inline-block">主管戰情室</span>
+          </h1>
+          <p class="text-xs text-slate-500 font-medium hidden sm:block">跨團隊協作、進度即時掌控與決策追蹤</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2 sm:space-x-3">
+        <button id="resetDemoBtn" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1.5" title="恢復預設測試資料">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">重置測試資料</span>
+        </button>
+        <button id="openAddModalBtn" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-all flex items-center gap-1.5 active:scale-95">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>新增任務</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full space-y-6">
+    
+    <!-- Executive KPI Metrics Summary Grid (5 Cards) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      
+      <!-- Card 1: Week Range -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">本週時間區間</span>
+          <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i data-lucide="calendar" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-3">
+          <div id="weekRangeText" class="text-base font-bold text-slate-900 tracking-tight">--/-- - --/--</div>
+          <p id="currentWeekNumText" class="text-xs text-slate-500 mt-0.5">載入中...</p>
+        </div>
+      </div>
+
+      <!-- Card 2: Overall Completion Rate -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">總體完成率</span>
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-2">
+          <div class="flex items-baseline justify-between">
+            <div id="completionRateText" class="text-2xl font-bold text-slate-900">0%</div>
+            <span id="completedCountText" class="text-xs text-slate-500 font-medium">0 / 0 項目</span>
+          </div>
+          <div class="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden">
+            <div id="progressBar" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: In Progress Tasks -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">進行中任務</span>
+          <div class="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between">
+          <div id="inProgressCountText" class="text-2xl font-bold text-slate-900">0</div>
+          <span class="text-xs text-sky-600 font-medium bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200/60">執行推進中</span>
+        </div>
+      </div>
+
+      <!-- Card 4: Pending Confirmation -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">待確認數</span>
+          <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between">
+          <div id="pendingCountText" class="text-2xl font-bold text-slate-900">0</div>
+          <span class="text-xs text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60">等待跨部確認</span>
+        </div>
+      </div>
+
+      <!-- Card 5: Overdue Alerts -->
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">逾期未完成</span>
+          <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between">
+          <div id="overdueCountText" class="text-2xl font-bold text-slate-900">0</div>
+          <span id="overdueBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1">
+            <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+            管控風險
+          </span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Filters & Search Toolbar -->
+    <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+      
+      <!-- Search Input -->
+      <div class="relative flex-1">
+        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+          <i data-lucide="search" class="w-4 h-4"></i>
+        </div>
+        <input type="text" id="searchInput" placeholder="搜尋任務名稱、關鍵字或負責人..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all">
+      </div>
+
+      <!-- Filter Select Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Department Filter -->
+        <select id="deptFilter" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all cursor-pointer">
+          <option value="ALL">所有部門</option>
+          <option value="研發部">研發部</option>
+          <option value="產品部">產品部</option>
+          <option value="行銷部">行銷部</option>
+          <option value="業務部">業務部</option>
+          <option value="財務部">財務部</option>
+          <option value="人資部">人資部</option>
+        </select>
+
+        <!-- Status Filter -->
+        <select id="statusFilter" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all cursor-pointer">
+          <option value="ALL">所有狀態</option>
+          <option value="進行中">進行中</option>
+          <option value="待確認">待確認</option>
+          <option value="尚未開始">尚未開始</option>
+          <option value="已完成">已完成</option>
+          <option value="OVERDUE">🚨 僅顯示逾期未完成</option>
+        </select>
+
+        <!-- Priority Filter -->
+        <select id="priorityFilter" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all cursor-pointer">
+          <option value="ALL">所有優先級</option>
+          <option value="高">高優先級</option>
+          <option value="中">中優先級</option>
+          <option value="低">低優先級</option>
+        </select>
+
+        <!-- Reset Filter Button -->
+        <button id="clearFiltersBtn" class="px-3 py-2 text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors font-medium flex items-center gap-1" title="清除所有篩選">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          <span>重置篩選</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Task List Table Container -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-xs font-semibold uppercase tracking-wider">
+              <th class="py-3.5 px-4 w-12 text-center">完成</th>
+              <th class="py-3.5 px-4 min-w-[220px]">任務名稱與摘要</th>
+              <th class="py-3.5 px-4">負責部門</th>
+              <th class="py-3.5 px-4">負責人</th>
+              <th class="py-3.5 px-4 cursor-pointer hover:text-slate-800 transition-colors" id="sortDeadlineBtn" title="點擊依截止日期排序">
+                <div class="flex items-center gap-1">
+                  <span>截止期限</span>
+                  <i data-lucide="arrow-up-down" class="w-3 h-3 text-slate-400"></i>
+                </div>
+              </th>
+              <th class="py-3.5 px-4">優先級</th>
+              <th class="py-3.5 px-4">當前狀態</th>
+              <th class="py-3.5 px-4 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="taskTableBody" class="divide-y divide-slate-100 text-sm">
+            <!-- Table content dynamically generated by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State Indicator -->
+      <div id="emptyState" class="hidden py-16 text-center">
+        <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="inbox" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-base font-semibold text-slate-700">查無符合條件的任務項目</h3>
+        <p class="text-xs text-slate-400 mt-1">請調整上方的篩選條件或點擊「新增任務」建立新的追蹤事項。</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Add/Edit Task Modal -->
+  <div id="taskModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-slate-900/40 backdrop-blur-sm p-4 transition-opacity duration-200">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 max-w-lg w-full overflow-hidden transform transition-all scale-100">
+      
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <h3 id="modalTitle" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-5 h-5 text-indigo-600"></i>
+          <span>新增跨部門任務</span>
+        </h3>
+        <button id="closeModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Form Body -->
+      <form id="taskForm" class="p-6 space-y-4">
+        <input type="hidden" id="taskId">
+
+        <!-- Task Title -->
+        <div>
+          <label for="taskTitle" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">任務名稱與說明 <span class="text-rose-500">*</span></label>
+          <input type="text" id="taskTitle" required placeholder="例如：完成 Q4 跨部門資安合規會審" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Department -->
+          <div>
+            <label for="taskDept" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">負責部門 <span class="text-rose-500">*</span></label>
+            <select id="taskDept" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+              <option value="研發部">研發部</option>
+              <option value="產品部">產品部</option>
+              <option value="行銷部">行銷部</option>
+              <option value="業務部">業務部</option>
+              <option value="財務部">財務部</option>
+              <option value="人資部">人資部</option>
+            </select>
+          </div>
+
+          <!-- Assignee -->
+          <div>
+            <label for="taskAssignee" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">負責人 <span class="text-rose-500">*</span></label>
+            <input type="text" id="taskAssignee" required placeholder="例如：張小明" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Deadline -->
+          <div>
+            <label for="taskDeadline" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">截止期限 <span class="text-rose-500">*</span></label>
+            <input type="date" id="taskDeadline" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+          </div>
+
+          <!-- Priority -->
+          <div>
+            <label for="taskPriority" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">優先級 <span class="text-rose-500">*</span></label>
+            <select id="taskPriority" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+              <option value="高">高 (High)</option>
+              <option value="中" selected>中 (Medium)</option>
+              <option value="低">低 (Low)</option>
+            </select>
+          </div>
+
+          <!-- Status -->
+          <div>
+            <label for="taskStatus" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">當前狀態 <span class="text-rose-500">*</span></label>
+            <select id="taskStatus" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+              <option value="進行中" selected>進行中</option>
+              <option value="待確認">待確認</option>
+              <option value="尚未開始">尚未開始</option>
+              <option value="已完成">已完成</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Form Action Buttons -->
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-end space-x-3">
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">取消</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-all active:scale-95">儲存任務</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floating Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Footer -->
+  <footer class="mt-auto py-6 bg-white border-t border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+      跨部門任務追蹤看板 &copy; Executive Task Tracking Dashboard | 資料儲存於本機瀏覽器 (No Backend Required)
+    </div>
+  </footer>
+
+  <script>
+    // Initial Seed Data for Demo & First Load
+    const INITIAL_TASKS = [
+      {
+        id: 'task-101',
+        title: '核心 API 服務效能最佳化與架構升級',
+        department: '研發部',
+        assignee: '陳大為',
+        deadline: '2026-09-08',
+        priority: '高',
+        status: '進行中'
+      },
+      {
+        id: 'task-102',
+        title: 'Q4 跨國品牌聯名行銷活動企劃案審查',
+        department: '行銷部',
+        assignee: '林雅婷',
+        deadline: '2026-09-15',
+        priority: '高',
+        status: '待確認'
+      },
+      {
+        id: 'task-103',
+        title: '用戶體驗優化與 NPS 調查改善報告',
+        department: '產品部',
+        assignee: '黃健豪',
+        deadline: '2026-09-10',
+        priority: '中',
+        status: '進行中'
+      },
+      {
+        id: 'task-104',
+        title: '2026 年度硬體伺服器設備汰換採購驗收',
+        department: '財務部',
+        assignee: '張美玲',
+        deadline: '2026-09-05',
+        priority: '中',
+        status: '已完成'
+      },
+      {
+        id: 'task-105',
+        title: '中高階主管領導力工作坊課程與場地安排',
+        department: '人資部',
+        assignee: '劉怡君',
+        deadline: '2026-09-18',
+        priority: '低',
+        status: '尚未開始'
+      },
+      {
+        id: 'task-106',
+        title: '關鍵 VIP 客戶 Q3 續約協議簽署與關懷',
+        department: '業務部',
+        assignee: '趙志強',
+        deadline: '2026-09-09',
+        priority: '高',
+        status: '待確認'
+      }
+    ];
+
+    const STORAGE_KEY = 'executive_task_tracker_tasks_v3';
+
+    // Application State Variables
+    let tasks = [];
+    let filters = {
+      search: '',
+      dept: 'ALL',
+      status: 'ALL',
+      priority: 'ALL'
+    };
+    let deadlineSortAsc = true;
+
+    // Helper: Get Today's YYYY-MM-DD string
+    function getTodayString() {
+      const today = new Date();
+      return today.toISOString().split('T')[0];
+    }
+
+    // Load tasks from LocalStorage or seed defaults
+    function loadTasks() {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        try {
+          tasks = JSON.parse(stored);
+        } catch (e) {
+          console.error('Failed to parse localStorage tasks:', e);
+          tasks = [...INITIAL_TASKS];
+        }
+      } else {
+        tasks = [...INITIAL_TASKS];
+        saveTasks();
+      }
+    }
+
+    // Save current tasks state to LocalStorage
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    // Check if task is overdue
+    function isTaskOverdue(task) {
+      if (task.status === '已完成') return false;
+      const todayStr = getTodayString();
+      return task.deadline < todayStr;
+    }
+
+    // Calculate Week Range and Current Week Number
+    function updateWeekHeader() {
+      const now = new Date();
+      const firstDayOfYear = new Date(now.getFullYear(), 0, 1);
+      const pastDaysOfYear = (now - firstDayOfYear) / 86400000;
+      const weekNum = Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7);
+
+      // Compute week bounds (Monday - Sunday)
+      const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
+      const monday = new Date(now);
+      monday.setDate(now.getDate() - (dayOfWeek - 1));
+      
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+
+      const formatDate = (d) => `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+
+      document.getElementById('weekRangeText').innerText = `${formatDate(monday)} - ${formatDate(sunday).slice(5)}`;
+      document.getElementById('currentWeekNumText').innerText = `第 ${weekNum} 週 (${now.getFullYear()}年)`;
+    }
+
+    // Render Executive KPI Cards
+    function renderKPIs() {
+      const total = tasks.length;
+      const completedCount = tasks.filter(t => t.status === '已完成').length;
+      const inProgressCount = tasks.filter(t => t.status === '進行中').length;
+      const pendingCount = tasks.filter(t => t.status === '待確認').length;
+      const overdueCount = tasks.filter(t => isTaskOverdue(t)).length;
+
+      const rate = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+
+      // Completion Rate
+      document.getElementById('completionRateText').innerText = `${rate}%`;
+      document.getElementById('completedCountText').innerText = `${completedCount} / ${total} 項目`;
+      document.getElementById('progressBar').style.width = `${rate}%`;
+
+      // Status Counts
+      document.getElementById('inProgressCountText').innerText = inProgressCount;
+      document.getElementById('pendingCountText').innerText = pendingCount;
+
+      // Overdue Indicator
+      const overdueEl = document.getElementById('overdueCountText');
+      const overdueBadge = document.getElementById('overdueBadge');
+      overdueEl.innerText = overdueCount;
+
+      if (overdueCount > 0) {
+        overdueEl.className = 'text-2xl font-bold text-rose-600 animate-pulse';
+        overdueBadge.className = 'text-xs text-rose-600 font-semibold bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 flex items-center gap-1';
+      } else {
+        overdueEl.className = 'text-2xl font-bold text-slate-900';
+        overdueBadge.className = 'text-xs text-emerald-600 font-medium bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1';
+        overdueBadge.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> 進度正常`;
+      }
+    }
+
+    // Render Tasks Table based on filters & sorting
+    function renderTable() {
+      const tbody = document.getElementById('taskTableBody');
+      const emptyState = document.getElementById('emptyState');
+      tbody.innerHTML = '';
+
+      // Filter tasks
+      let filtered = tasks.filter(task => {
+        // Search query
+        const matchesSearch = task.title.toLowerCase().includes(filters.search.toLowerCase()) || 
+                              task.assignee.toLowerCase().includes(filters.search.toLowerCase()) ||
+                              task.department.toLowerCase().includes(filters.search.toLowerCase());
+        
+        // Department
+        const matchesDept = filters.dept === 'ALL' || task.department === filters.dept;
+        
+        // Status
+        let matchesStatus = true;
+        if (filters.status === 'OVERDUE') {
+          matchesStatus = isTaskOverdue(task);
+        } else if (filters.status !== 'ALL') {
+          matchesStatus = task.status === filters.status;
+        }
+
+        // Priority
+        const matchesPriority = filters.priority === 'ALL' || task.priority === filters.priority;
+
+        return matchesSearch && matchesDept && matchesStatus && matchesPriority;
+      });
+
+      // Sort by deadline
+      filtered.sort((a, b) => {
+        if (deadlineSortAsc) {
+          return a.deadline.localeCompare(b.deadline);
+        } else {
+          return b.deadline.localeCompare(a.deadline);
+        }
+      });
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      filtered.forEach(task => {
+        const overdue = isTaskOverdue(task);
+        const tr = document.createElement('tr');
+        tr.className = `hover:bg-slate-50/80 transition-colors ${overdue ? 'bg-rose-50/30' : ''}`;
+
+        // Priority Badge Styles
+        let priorityStyle = 'bg-slate-100 text-slate-700';
+        if (task.priority === '高') priorityStyle = 'bg-rose-100 text-rose-700 font-semibold border border-rose-200';
+        if (task.priority === '中') priorityStyle = 'bg-amber-100 text-amber-700 border border-amber-200';
+        if (task.priority === '低') priorityStyle = 'bg-emerald-100 text-emerald-700 border border-emerald-200';
+
+        // Department Badge Styles
+        const deptColors = {
+          '研發部': 'bg-blue-50 text-blue-700 border-blue-200',
+          '產品部': 'bg-purple-50 text-purple-700 border-purple-200',
+          '行銷部': 'bg-pink-50 text-pink-700 border-pink-200',
+          '業務部': 'bg-amber-50 text-amber-700 border-amber-200',
+          '財務部': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          '人資部': 'bg-indigo-50 text-indigo-700 border-indigo-200'
+        };
+        const deptBadgeClass = deptColors[task.department] || 'bg-slate-100 text-slate-700 border-slate-200';
+
+        // Status Badge Style
+        let statusBadge = '';
+        if (task.status === '已完成') {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 inline-flex items-center gap-1"><i data-lucide="check" class="w-3 h-3"></i>已完成</span>`;
+        } else if (overdue) {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 inline-flex items-center gap-1 border border-rose-300 animate-pulse"><i data-lucide="alert-circle" class="w-3 h-3"></i>已逾期</span>`;
+        } else if (task.status === '待確認') {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700 inline-flex items-center gap-1"><i data-lucide="help-circle" class="w-3 h-3"></i>待確認</span>`;
+        } else if (task.status === '進行中') {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-sky-100 text-sky-700 inline-flex items-center gap-1"><i data-lucide="loader" class="w-3 h-3"></i>進行中</span>`;
+        } else {
+          statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">尚未開始</span>`;
+        }
+
+        tr.innerHTML = `
+          <!-- Checkbox / Completion Toggle -->
+          <td class="py-3.5 px-4 text-center">
+            <input type="checkbox" ${task.status === '已完成' ? 'checked' : ''} onchange="toggleTaskComplete('${task.id}')" class="w-4.5 h-4.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer transition-all">
+          </td>
+
+          <!-- Task Title -->
+          <td class="py-3.5 px-4">
+            <div class="font-medium ${task.status === '已完成' ? 'line-through text-slate-400' : 'text-slate-800'}">
+              ${escapeHtml(task.title)}
+            </div>
+            ${overdue ? `<span class="text-[11px] font-semibold text-rose-600 block mt-0.5">⚠️ 已超過預定截止期限！</span>` : ''}
+          </td>
+
+          <!-- Department -->
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <span class="px-2.5 py-1 rounded-md text-xs font-medium border ${deptBadgeClass}">
+              ${escapeHtml(task.department)}
+            </span>
+          </td>
+
+          <!-- Assignee -->
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center">
+                ${escapeHtml(task.assignee.substring(0, 1))}
+              </div>
+              <span class="text-slate-700 font-medium">${escapeHtml(task.assignee)}</span>
+            </div>
+          </td>
+
+          <!-- Deadline -->
+          <td class="py-3.5 px-4 whitespace-nowrap font-mono text-xs ${overdue ? 'text-rose-600 font-bold' : 'text-slate-600'}">
+            ${task.deadline}
+          </td>
+
+          <!-- Priority -->
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded text-xs ${priorityStyle}">
+              ${task.priority}
+            </span>
+          </td>
+
+          <!-- Status -->
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            ${statusBadge}
+          </td>
+
+          <!-- Actions -->
+          <td class="py-3.5 px-4 text-right whitespace-nowrap">
+            <div class="flex items-center justify-end space-x-1">
+              <button onclick="editTask('${task.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition-colors" title="編輯任務">
+                <i data-lucide="edit-3" class="w-4 h-4"></i>
+              </button>
+              <button onclick="deleteTask('${task.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded-lg transition-colors" title="刪除任務">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+
+      // Refresh Lucide Icons for dynamic content
+      lucide.createIcons();
+    }
+
+    // Toggle Task Complete Status
+    function toggleTaskComplete(id) {
+      const task = tasks.find(t => t.id === id);
+      if (task) {
+        if (task.status === '已完成') {
+          task.status = '進行中';
+          showToast('任務狀態已變更為：進行中', 'info');
+        } else {
+          task.status = '已完成';
+          showToast('🎉 任務已成功標示為完成！', 'success');
+        }
+        saveTasks();
+        renderKPIs();
+        renderTable();
+      }
+    }
+
+    // Open Modal for Add Task
+    function openAddModal() {
+      document.getElementById('modalTitle').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-indigo-600"></i><span>新增跨部門任務</span>`;
+      document.getElementById('taskForm').reset();
+      document.getElementById('taskId').value = '';
+      document.getElementById('taskDeadline').value = getTodayString();
+      document.getElementById('taskModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // Open Modal for Edit Task
+    function editTask(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+
+      document.getElementById('modalTitle').innerHTML = `<i data-lucide="edit" class="w-5 h-5 text-indigo-600"></i><span>編輯任務</span>`;
+      document.getElementById('taskId').value = task.id;
+      document.getElementById('taskTitle').value = task.title;
+      document.getElementById('taskDept').value = task.department;
+      document.getElementById('taskAssignee').value = task.assignee;
+      document.getElementById('taskDeadline').value = task.deadline;
+      document.getElementById('taskPriority').value = task.priority;
+      document.getElementById('taskStatus').value = task.status;
+
+      document.getElementById('taskModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // Close Modal
+    function closeModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    // Save Task Form Handler
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      
+      const id = document.getElementById('taskId').value;
+      const title = document.getElementById('taskTitle').value.trim();
+      const department = document.getElementById('taskDept').value;
+      const assignee = document.getElementById('taskAssignee').value.trim();
+      const deadline = document.getElementById('taskDeadline').value;
+      const priority = document.getElementById('taskPriority').value;
+      const status = document.getElementById('taskStatus').value;
+
+      if (!title || !assignee || !deadline) return;
+
+      if (id) {
+        // Edit existing
+        const index = tasks.findIndex(t => t.id === id);
+        if (index !== -1) {
+          tasks[index] = { id, title, department, assignee, deadline, priority, status };
+          showToast('任務資料已更新完成', 'success');
+        }
+      } else {
+        // Create new
+        const newTask = {
+          id: 'task-' + Date.now(),
+          title,
+          department,
+          assignee,
+          deadline,
+          priority,
+          status
+        };
+        tasks.unshift(newTask);
+        showToast('新增跨部門任務成功！', 'success');
+      }
+
+      saveTasks();
+      renderKPIs();
+      renderTable();
+      closeModal();
+    }
+
+    // Delete Task
+    function deleteTask(id) {
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+
+      tasks = tasks.filter(t => t.id !== id);
+      saveTasks();
+      renderKPIs();
+      renderTable();
+      showToast(`已刪除任務：「${task.title.substring(0, 12)}...」`, 'info');
+    }
+
+    // Reset Demo Data
+    function resetDemoData() {
+      tasks = [...INITIAL_TASKS];
+      saveTasks();
+      renderKPIs();
+      renderTable();
+      showToast('已將資料恢復為預設範例', 'info');
+    }
+
+    // Escape HTML strings to prevent XSS
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, function(m) {
+        return {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#039;'
+        }[m];
+      });
+    }
+
+    // Toast Notification System
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      
+      const bgColors = {
+        success: 'bg-slate-900 text-emerald-400 border-emerald-500/30',
+        info: 'bg-slate-900 text-slate-100 border-slate-700',
+        warning: 'bg-slate-900 text-amber-400 border-amber-500/30'
+      };
+
+      toast.className = `px-4 py-3 rounded-xl shadow-lg border text-sm flex items-center gap-2 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto ${bgColors[type] || bgColors.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    }
+
+    // Initialize Event Listeners
+    document.addEventListener('DOMContentLoaded', () => {
+      loadTasks();
+      updateWeekHeader();
+      renderKPIs();
+      renderTable();
+
+      // Modal Triggers
+      document.getElementById('openAddModalBtn').addEventListener('click', openAddModal);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+      document.getElementById('taskForm').addEventListener('submit', handleFormSubmit);
+
+      // Reset Demo Data
+      document.getElementById('resetDemoBtn').addEventListener('click', resetDemoData);
+
+      // Sort Header
+      document.getElementById('sortDeadlineBtn').addEventListener('click', () => {
+        deadlineSortAsc = !deadlineSortAsc;
+        renderTable();
+        showToast(deadlineSortAsc ? '已依截止日期：由近到遠排序' : '已依截止日期：由遠到近排序', 'info');
+      });
+
+      // Filter Inputs
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        filters.search = e.target.value;
+        renderTable();
+      });
+
+      document.getElementById('deptFilter').addEventListener('change', (e) => {
+        filters.dept = e.target.value;
+        renderTable();
+      });
+
+      document.getElementById('statusFilter').addEventListener('change', (e) => {
+        filters.status = e.target.value;
+        renderTable();
+      });
+
+      document.getElementById('priorityFilter').addEventListener('change', (e) => {
+        filters.priority = e.target.value;
+        renderTable();
+      });
+
+      // Clear Filters
+      document.getElementById('clearFiltersBtn').addEventListener('click', () => {
+        filters = { search: '', dept: 'ALL', status: 'ALL', priority: 'ALL' };
+        document.getElementById('searchInput').value = '';
+        document.getElementById('deptFilter').value = 'ALL';
+        document.getElementById('statusFilter').value = 'ALL';
+        document.getElementById('priorityFilter').value = 'ALL';
+        renderTable();
+        showToast('已重置所有搜尋與篩選條件', 'info');
+      });
+
+      // Backdrop click to close modal
+      document.getElementById('taskModal').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('taskModal')) {
+          closeModal();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

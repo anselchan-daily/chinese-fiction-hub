@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新北市美食探索地圖 | New Taipei Food Map</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 PapaParse 用於精準解析 CSV 檔案 (處理引號與換行) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 搭配 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fff8f1',
+                            100: '#feecdc',
+                            200: '#fcd9bd',
+                            300: '#fdba8c',
+                            400: '#ff8a4c',
+                            500: '#ff5a1f',
+                            600: '#d03801',
+                            700: '#b43403',
+                            800: '#8a2c0d',
+                            900: '#771d1d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-stone-50 text-stone-800 antialiased selection:bg-brand-500 selection:text-white min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 (溫暖美食橘紅漸層設計) -->
+    <header class="bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- 品牌標題 -->
+                <div class="flex items-center gap-3">
+                    <div class="bg-white/20 backdrop-blur-sm p-2.5 rounded-2xl shadow-inner">
+                        <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-black tracking-wide flex items-center gap-2">
+                            新北市美食探索地圖
+                            <span class="text-xs font-semibold bg-white/25 px-2.5 py-0.5 rounded-full backdrop-blur-sm">即時資料版</span>
+                        </h1>
+                        <p class="text-xs sm:text-sm text-orange-100 mt-0.5">探索在地嚴選好味道・點選店家立即導航</p>
+                    </div>
+                </div>
+
+                <!-- 搜尋框與資料狀態 -->
+                <div class="flex items-center gap-3 w-full md:w-auto">
+                    <div class="relative flex-1 md:w-72">
+                        <input type="text" id="searchInput" placeholder="搜尋店名、地址或關鍵字..." 
+                            class="w-full pl-10 pr-4 py-2 rounded-xl bg-white/95 text-stone-800 placeholder-stone-400 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-300 shadow-sm transition">
+                        <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <button id="reloadBtn" title="重新載入資料" class="p-2.5 bg-white/20 hover:bg-white/30 rounded-xl transition backdrop-blur-sm shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 分類與分區篩選列 -->
+    <section class="bg-white border-b border-stone-200/80 shadow-sm z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
+            <!-- 第一層：主要分類 / 行政區按鈕群 -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="primaryFilterContainer">
+                <span class="text-xs font-bold text-stone-400 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-orange-500" fill="currentColor" viewBox="0 0 20 20"><path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                    分類篩選：
+                </span>
+                <!-- 動態產生分類膠囊按鈕 -->
+                <div id="categoryPills" class="flex items-center gap-2"></div>
+            </div>
+
+            <!-- 第二層：若 CSV 同時包含「分類」與「行政區」，自動顯示第二層篩選 -->
+            <div id="secondaryFilterRow" class="hidden flex items-center gap-2 overflow-x-auto pt-2 border-t border-stone-100">
+                <span class="text-xs font-bold text-stone-400 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-rose-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"></path></svg>
+                    分區篩選：
+                </span>
+                <div id="districtPills" class="flex items-center gap-2"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 錯誤/提示訊息橫幅 (取代 alert) -->
+    <div id="statusBanner" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+        <div id="statusBannerInner" class="rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm border">
+            <div class="flex items-center gap-3">
+                <span id="statusIcon" class="text-xl">⚠️</span>
+                <p id="statusMessage" class="text-sm font-medium"></p>
+            </div>
+            <button onclick="document.getElementById('statusBanner').classList.add('hidden')" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-black/5 hover:bg-black/10 transition">
+                關閉
+            </button>
+        </div>
+    </div>
+
+    <!-- 主內容區：左側店家列表 + 右側詳細資料與 Google Maps iframe -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- 載入中骨架畫面 -->
+        <div id="loadingState" class="flex flex-col items-center justify-center py-20 text-center">
+            <div class="w-12 h-12 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mb-4"></div>
+            <h2 class="text-lg font-bold text-stone-700">正在讀取新北市美食資料庫...</h2>
+            <p class="text-sm text-stone-400 mt-1">從 Google 試算表同步最新店家名單中</p>
+        </div>
+
+        <!-- 主雙欄版面 -->
+        <div id="mainContent" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- 左側欄：該分區/分類的美食店名列表 (佔 5 欄) -->
+            <div class="lg:col-span-5 flex flex-col bg-white rounded-3xl shadow-sm border border-stone-200/80 overflow-hidden">
+                <div class="px-5 py-4 bg-stone-50/80 border-b border-stone-200/80 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                        <h2 class="font-bold text-stone-800 text-base">美食店家列表</h2>
+                    </div>
+                    <span id="storeCountBadge" class="text-xs font-bold bg-orange-100 text-orange-700 px-2.5 py-1 rounded-full">
+                        共 0 家
+                    </span>
+                </div>
+
+                <!-- 可捲動店家卡片列表 -->
+                <div id="storeList" class="divide-y divide-stone-100 max-h-[65vh] lg:max-h-[72vh] overflow-y-auto p-3 space-y-2">
+                    <!-- 動態生成店家卡片 -->
+                </div>
+            </div>
+
+            <!-- 右側欄：店家詳細資料卡片 + Google Maps iframe (佔 7 欄) -->
+            <div class="lg:col-span-7 flex flex-col gap-5 lg:sticky lg:top-24">
+                
+                <!-- 店家詳細資訊卡片 -->
+                <div id="detailCard" class="bg-white rounded-3xl shadow-md border border-stone-200/80 p-6 transition-all duration-300">
+                    <!-- 頂部標籤與店名 -->
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-4">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2 mb-2" id="detailTags">
+                                <!-- 動態標籤：分類、分區 -->
+                            </div>
+                            <h2 id="detailName" class="text-2xl sm:text-3xl font-black text-stone-900 tracking-tight">
+                                請點選左側店家
+                            </h2>
+                        </div>
+                        <a id="externalMapLink" href="#" target="_blank" rel="noopener noreferrer"
+                           class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-sm transition shrink-0 border border-orange-200/60">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                            </svg>
+                            開啟 Google 地圖
+                        </a>
+                    </div>
+
+                    <!-- 詳細欄位網格 (地址、電話、營業時間、特色介紹等) -->
+                    <div id="detailFields" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                        <!-- 動態生成詳細資訊 -->
+                    </div>
+                </div>
+
+                <!-- Google Maps iframe 自動定位地圖卡片 -->
+                <div class="bg-white rounded-3xl shadow-md border border-stone-200/80 overflow-hidden flex flex-col">
+                    <div class="px-5 py-3 bg-gradient-to-r from-stone-800 to-stone-900 text-white flex items-center justify-between">
+                        <div class="flex items-center gap-2 text-sm font-bold">
+                            <svg class="w-4 h-4 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"></path>
+                            </svg>
+                            <span>Google Maps 自動定位預覽</span>
+                        </div>
+                        <span id="mapAddressLabel" class="text-xs text-stone-300 truncate max-w-[200px] sm:max-w-xs">
+                            新北市
+                        </span>
+                    </div>
+                    <div class="relative w-full h-[320px] sm:h-[380px] bg-stone-100">
+                        <iframe 
+                            id="googleMapIframe"
+                            class="w-full h-full border-0"
+                            loading="lazy"
+                            allowfullscreen
+                            referrerpolicy="no-referrer-when-downgrade"
+                            src="https://maps.google.com/maps?q=%E6%96%B0%E5%8C%97%E5%B8%82%E6%94%BF%E5%BA%9C&t=&z=14&ie=UTF8&iwloc=&output=embed">
+                        </iframe>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-stone-200 py-5 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-400">
+            <p>© 2026 新北市美食探索地圖・資料來源：Google Sheets CSV 即時串接</p>
+            <p>點擊任一店家即可自動定位地址並檢視完整資訊</p>
+        </div>
+    </footer>
+
+    <!-- 核心應用程式邏輯 -->
+    <script>
+        /**
+         * 新北市美食地圖主程式
+         * 功能包含：
+         * 1. 即時抓取 Google Sheets CSV 並透過 PapaParse 智慧解析欄位
+         * 2. 自動偵測 CSV 欄位結構（分類、分區/行政區、店名、地址、電話、營業時間、介紹等）
+         * 3. 支援「先選分類/分區 -> 顯示店名 -> 點選顯示詳細資料 -> Google Maps iframe 自動定位」
+         */
+
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSz13bvNAe0tNY4HOZYq4lY-cp2--KbiguJjtypzZ7JseQnp9nb9JB9S0SdsWzOcLu6Yu_ILvXVkNGz/pub?gid=0&single=true&output=csv';
+
+        // 應用程式狀態管理
+        const state = {
+            rawStores: [],
+            filteredStores: [],
+            selectedCategory: '全部',
+            selectedDistrict: '全部',
+            searchQuery: '',
+            selectedStoreId: null,
+            // 動態偵測到的欄位鍵名
+            schema: {
+                nameKey: '',
+                categoryKey: '',
+                districtKey: '',
+                addressKey: '',
+                otherKeys: []
+            }
+        };
+
+        // DOM 元素參照
+        const els = {
+            loadingState: document.getElementById('loadingState'),
+            mainContent: document.getElementById('mainContent'),
+            categoryPills: document.getElementById('categoryPills'),
+            secondaryFilterRow: document.getElementById('secondaryFilterRow'),
+            districtPills: document.getElementById('districtPills'),
+            storeList: document.getElementById('storeList'),
+            storeCountBadge: document.getElementById('storeCountBadge'),
+            searchInput: document.getElementById('searchInput'),
+            reloadBtn: document.getElementById('reloadBtn'),
+            detailName: document.getElementById('detailName'),
+            detailTags: document.getElementById('detailTags'),
+            detailFields: document.getElementById('detailFields'),
+            externalMapLink: document.getElementById('externalMapLink'),
+            googleMapIframe: document.getElementById('googleMapIframe'),
+            mapAddressLabel: document.getElementById('mapAddressLabel'),
+            statusBanner: document.getElementById('statusBanner'),
+            statusBannerInner: document.getElementById('statusBannerInner'),
+            statusIcon: document.getElementById('statusIcon'),
+            statusMessage: document.getElementById('statusMessage')
+        };
+
+        /**
+         * 顯示非阻斷式訊息提示 (替代 alert)
+         */
+        function showBanner(message, type = 'warning') {
+            els.statusBanner.classList.remove('hidden');
+            els.statusMessage.textContent = message;
+            if (type === 'error') {
+                els.statusBannerInner.className = 'rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm border bg-rose-50 border-rose-200 text-rose-800';
+                els.statusIcon.textContent = '❌';
+            } else {
+                els.statusBannerInner.className = 'rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm border bg-amber-50 border-amber-200 text-amber-800';
+                els.statusIcon.textContent = '💡';
+            }
+        }
+
+        /**
+         * 智慧辨識 CSV 欄位結構，確保無論試算表標題名稱如何微調都能精準對應
+         */
+        function detectSchema(headers) {
+            const cleanHeaders = headers.map(h => h.trim()).filter(Boolean);
+            
+            // 尋找店名欄位
+            const nameKey = cleanHeaders.find(h => /店名|名稱|餐廳|店家|name|title/i.test(h)) || cleanHeaders[0] || '店名';
+            
+            // 尋找分類欄位 (美食種類或分區)
+            const categoryKey = cleanHeaders.find(h => /分類|類別|種類|美食類型|類型|category|type/i.test(h)) || '';
+            
+            // 尋找行政區/分區欄位
+            const districtKey = cleanHeaders.find(h => /行政區|分區|區域|地區|鄉鎮市區|district|area/i.test(h)) || '';
+            
+            // 尋找地址欄位
+            const addressKey = cleanHeaders.find(h => /地址|位置|地點|address|location/i.test(h)) || '';
+
+            // 其餘欄位皆視為詳細資訊欄位 (例如：電話、營業時間、推薦菜色、備註、價位等)
+            const coreKeys = new Set([nameKey, categoryKey, districtKey, addressKey].filter(Boolean));
+            const otherKeys = cleanHeaders.filter(h => !coreKeys.has(h));
+
+            state.schema = {
+                nameKey,
+                categoryKey,
+                districtKey,
+                addressKey,
+                otherKeys
+            };
+        }
+
+        /**
+         * 從地址字串自動萃取新北市行政區 (若 CSV 沒有獨立分區欄位時備用)
+         */
+        function extractDistrictFromAddress(address) {
+            if (!address) return '';
+            const match = address.match(/(板橋區|三重區|中和區|永和區|新莊區|新店區|土城區|蘆洲區|樹林區|汐止區|三峽區|淡水區|鶯歌區|五股區|泰山區|林口區|瑞芳區|深坑區|石碇區|坪林區|三芝區|石門區|八里區|平溪區|雙溪區|貢寮區|金山區|萬里區|烏來區)/);
+            return match ? match[1] : '';
+        }
+
+        /**
+         * 抓取並解析 Google Sheets CSV
+         */
+        async function fetchCSVData() {
+            els.loadingState.classList.remove('hidden');
+            els.mainContent.classList.add('hidden');
+            els.statusBanner.classList.add('hidden');
+
+            try {
+                // 加上時間戳參數避免瀏覽器快取舊資料
+                const fetchUrl = `${CSV_URL}&_t=${Date.now()}`;
+                const response = await fetch(fetchUrl);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP 狀態碼錯誤: ${response.status}`);
+                }
+
+                const csvText = await response.text();
+
+                Papa.parse(csvText, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        if (!results.data || results.data.length === 0) {
+                            throw new Error('CSV 檔案內容為空，請確認試算表是否有資料。');
+                        }
+
+                        const headers = results.meta.fields || Object.keys(results.data[0]);
+                        detectSchema(headers);
+
+                        // 整理每筆店家資料
+                        state.rawStores = results.data
+                            .map((row, index) => {
+                                const name = (row[state.schema.nameKey] || '').trim();
+                                if (!name) return null; // 略過無店名的空列
+
+                                const address = state.schema.addressKey ? (row[state.schema.addressKey] || '').trim() : '';
+                                let category = state.schema.categoryKey ? (row[state.schema.categoryKey] || '').trim() : '';
+                                let district = state.schema.districtKey ? (row[state.schema.districtKey] || '').trim() : extractDistrictFromAddress(address);
+
+                                // 若沒有分類欄位但有分區欄位，則把分區當作第一層分類
+                                if (!category && district) {
+                                    category = district;
+                                    district = '';
+                                } else if (!category) {
+                                    category = '精選美食';
+                                }
+
+                                return {
+                                    id: `store-${index}`,
+                                    name,
+                                    category,
+                                    district,
+                                    address,
+                                    raw: row
+                                };
+                            })
+                            .filter(Boolean);
+
+                        if (state.rawStores.length === 0) {
+                            throw new Error('無法解析出有效的店家資料，請檢查 CSV 欄位格式。');
+                        }
+
+                        // 重設篩選條件並渲染畫面
+                        state.selectedCategory = '全部';
+                        state.selectedDistrict = '全部';
+                        state.searchQuery = '';
+                        els.searchInput.value = '';
+
+                        renderFilters();
+                        applyFilters();
+
+                        els.loadingState.classList.add('hidden');
+                        els.mainContent.classList.remove('hidden');
+                    },
+                    error: function(err) {
+                        throw new Error(`CSV 解析失敗: ${err.message}`);
+                    }
+                });
+
+            } catch (error) {
+                console.error('資料載入錯誤:', error);
+                els.loadingState.classList.add('hidden');
+                showBanner(`無法載入線上 CSV 資料 (${error.message})。請確認網路連線或試算表發布權限。`, 'error');
+            }
+        }
+
+        /**
+         * 渲染分類與分區篩選膠囊按鈕
+         */
+        function renderFilters() {
+            // 1. 取得所有不重複分類
+            const categories = ['全部', ...new Set(state.rawStores.map(s => s.category).filter(Boolean))];
+            
+            els.categoryPills.innerHTML = categories.map(cat => {
+                const isActive = state.selectedCategory === cat;
+                const count = cat === '全部' 
+                    ? state.rawStores.length 
+                    : state.rawStores.filter(s => s.category === cat).length;
+
+                return `
+                    <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+                        class="px-4 py-1.5 rounded-full text-sm font-bold whitespace-nowrap transition-all duration-200 flex items-center gap-1.5 ${
+                            isActive 
+                            ? 'bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/25 scale-105' 
+                            : 'bg-stone-100 text-stone-600 hover:bg-orange-50 hover:text-orange-600'
+                        }">
+                        <span>${cat}</span>
+                        <span class="text-xs px-1.5 py-0.2 rounded-full ${isActive ? 'bg-white/25 text-white' : 'bg-stone-200/80 text-stone-500'}">
+                            ${count}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            // 2. 檢查是否有第二層「分區/行政區」資料
+            const districts = [...new Set(state.rawStores.map(s => s.district).filter(Boolean))];
+            if (districts.length > 0) {
+                els.secondaryFilterRow.classList.remove('hidden');
+                const allDistricts = ['全部', ...districts];
+                
+                els.districtPills.innerHTML = allDistricts.map(dist => {
+                    const isActive = state.selectedDistrict === dist;
+                    return `
+                        <button onclick="selectDistrict('${dist.replace(/'/g, "\\'")}')"
+                            class="px-3.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                                isActive 
+                                ? 'bg-stone-800 text-white shadow-sm' 
+                                : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                            }">
+                            ${dist}
+                        </button>
+                    `;
+                }).join('');
+            } else {
+                els.secondaryFilterRow.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 選擇分類事件
+         */
+        window.selectCategory = function(category) {
+            state.selectedCategory = category;
+            renderFilters();
+            applyFilters();
+        };
+
+        /**
+         * 選擇分區事件
+         */
+        window.selectDistrict = function(district) {
+            state.selectedDistrict = district;
+            renderFilters();
+            applyFilters();
+        };
+
+        /**
+         * 執行篩選並更新店家列表
+         */
+        function applyFilters() {
+            const query = state.searchQuery.toLowerCase().trim();
+
+            state.filteredStores = state.rawStores.filter(store => {
+                const matchCat = state.selectedCategory === '全部' || store.category === state.selectedCategory;
+                const matchDist = state.selectedDistrict === '全部' || store.district === state.selectedDistrict;
+                
+                if (!matchCat || !matchDist) return false;
+                if (!query) return true;
+
+                // 搜尋所有欄位內容
+                const allValues = Object.values(store.raw).join(' ').toLowerCase();
+                return allValues.includes(query);
+            });
+
+            renderStoreList();
+
+            // 自動選取第一筆符合條件的店家以顯示詳細資料與地圖
+            if (state.filteredStores.length > 0) {
+                const stillExists = state.filteredStores.some(s => s.id === state.selectedStoreId);
+                if (!stillExists) {
+                    selectStore(state.filteredStores[0].id);
+                } else {
+                    selectStore(state.selectedStoreId);
+                }
+            } else {
+                renderEmptyDetail();
+            }
+        }
+
+        /**
+         * 渲染左側美食店名列表
+         */
+        function renderStoreList() {
+            els.storeCountBadge.textContent = `共 ${state.filteredStores.length} 家`;
+
+            if (state.filteredStores.length === 0) {
+                els.storeList.innerHTML = `
+                    <div class="py-12 px-4 text-center">
+                        <div class="text-4xl mb-3">🍽️</div>
+                        <p class="font-bold text-stone-700">找不到符合條件的美食店家</p>
+                        <p class="text-xs text-stone-400 mt-1">請嘗試切換其他分類或清除搜尋關鍵字</p>
+                    </div>
+                `;
+                return;
+            }
+
+            els.storeList.innerHTML = state.filteredStores.map(store => {
+                const isSelected = store.id === state.selectedStoreId;
+                return `
+                    <button onclick="selectStore('${store.id}')"
+                        class="w-full text-left p-4 rounded-2xl transition-all duration-200 border flex items-start justify-between gap-3 group ${
+                            isSelected 
+                            ? 'bg-gradient-to-r from-orange-50 to-amber-50/70 border-orange-400 shadow-sm ring-1 ring-orange-400/50' 
+                            : 'bg-white border-stone-100 hover:border-orange-200 hover:bg-stone-50'
+                        }">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                                    isSelected ? 'bg-orange-500 text-white' : 'bg-orange-100 text-orange-700'
+                                }">
+                                    ${store.category}
+                                </span>
+                                ${store.district ? `
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-stone-100 text-stone-600">
+                                        ${store.district}
+                                    </span>
+                                ` : ''}
+                            </div>
+                            <h3 class="font-extrabold text-base truncate ${
+                                isSelected ? 'text-orange-950' : 'text-stone-800 group-hover:text-orange-600'
+                            }">
+                                ${store.name}
+                            </h3>
+                            ${store.address ? `
+                                <p class="text-xs text-stone-500 truncate mt-1 flex items-center gap-1">
+                                    <svg class="w-3.5 h-3.5 text-stone-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                    </svg>
+                                    <span class="truncate">${store.address}</span>
+                                </p>
+                            ` : ''}
+                        </div>
+                        <div class="shrink-0 self-center">
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center transition ${
+                                isSelected 
+                                ? 'bg-orange-500 text-white shadow-sm' 
+                                : 'bg-stone-100 text-stone-400 group-hover:bg-orange-100 group-hover:text-orange-600'
+                            }">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
+                                </svg>
+                            </div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 點選店家：更新選中狀態、顯示詳細資料並自動定位 Google Maps iframe
+         */
+        window.selectStore = function(storeId) {
+            state.selectedStoreId = storeId;
+            renderStoreList(); // 更新左側選中樣式
+
+            const store = state.rawStores.find(s => s.id === storeId);
+            if (!store) return;
+
+            // 1. 更新店名
+            els.detailName.textContent = store.name;
+
+            // 2. 更新標籤 (分類 + 行政區)
+            let tagsHtml = `
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-sm">
+                    ${store.category}
+                </span>
+            `;
+            if (store.district) {
+                tagsHtml += `
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-700 border border-stone-200">
+                        📍 ${store.district}
+                    </span>
+                `;
+            }
+            els.detailTags.innerHTML = tagsHtml;
+
+            // 3. 組合詳細資訊欄位 (優先顯示：區域在左、電話在右，接著為地址與其他欄位)
+            const fieldsHtml = [];
+
+            // 找出「電話」欄位鍵名與值
+            const phoneKey = state.schema.otherKeys.find(k => /電話|tel|phone/i.test(k));
+            const phoneVal = phoneKey ? (store.raw[phoneKey] || '').trim() : '';
+
+            // 優先卡片 1 (左方)：區域
+            const districtDisplay = store.district ? `新北市 ${store.district}` : '新北市';
+            fieldsHtml.push(`
+                <div class="bg-orange-50/60 border border-orange-100 rounded-2xl p-3.5 flex items-start gap-3">
+                    <div class="p-2 bg-orange-100 text-orange-600 rounded-xl shrink-0 mt-0.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-orange-800/70 uppercase tracking-wider">區域</div>
+                        <div class="text-sm font-bold text-stone-800 mt-0.5 break-words">${districtDisplay}</div>
+                    </div>
+                </div>
+            `);
+
+            // 優先卡片 2 (右方)：電話
+            const cleanPhone = phoneVal.replace(/[^0-9+]/g, '');
+            const phoneContentHtml = phoneVal
+                ? `<a href="tel:${cleanPhone}" class="inline-flex items-center gap-1.5 text-sm font-bold text-stone-800 hover:text-orange-600 transition mt-0.5 break-all">${phoneVal}</a>`
+                : `<div class="text-sm font-semibold text-stone-400 mt-0.5">無提供電話</div>`;
+
+            fieldsHtml.push(`
+                <div class="bg-orange-50/60 border border-orange-100 rounded-2xl p-3.5 flex items-start gap-3">
+                    <div class="p-2 bg-orange-100 text-orange-600 rounded-xl shrink-0 mt-0.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-orange-800/70 uppercase tracking-wider">${phoneKey || '電話'}</div>
+                        ${phoneContentHtml}
+                    </div>
+                </div>
+            `);
+
+            // 接著顯示店家地址
+            if (store.address) {
+                fieldsHtml.push(`
+                    <div class="sm:col-span-2 bg-orange-50/60 border border-orange-100 rounded-2xl p-3.5 flex items-start gap-3">
+                        <div class="p-2 bg-orange-100 text-orange-600 rounded-xl shrink-0 mt-0.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-orange-800/70 uppercase tracking-wider">地址</div>
+                            <div class="text-sm font-bold text-stone-800 mt-0.5 break-words">${store.address}</div>
+                        </div>
+                    </div>
+                `);
+            }
+
+            // 動態渲染 CSV 中其他所有有值的欄位 (排除已優先顯示的電話欄位，並套用一致的暖橘色與左側圖示排版)
+            state.schema.otherKeys.forEach(key => {
+                if (key === phoneKey) return;
+
+                const val = (store.raw[key] || '').trim();
+                if (!val) return;
+
+                // 判斷是否為網址連結
+                const isUrl = /^https?:\/\//i.test(val);
+
+                let contentHtml = `<div class="text-sm font-bold text-stone-800 mt-0.5 break-words leading-relaxed">${val}</div>`;
+                
+                if (isUrl) {
+                    contentHtml = `
+                        <a href="${val}" target="_blank" rel="noopener noreferrer" 
+                           class="inline-flex items-center gap-1 text-sm font-bold text-orange-600 hover:text-orange-700 underline mt-0.5 break-all">
+                            點擊開啟相關連結 ↗
+                        </a>
+                    `;
+                }
+
+                // 若為簡介/介紹類欄位或內容較長，讓該卡片橫跨兩欄
+                const isIntroField = /簡介|介紹|特色|說明|備註|推薦|intro|desc/i.test(key);
+                const colSpanClass = (isIntroField || val.length > 25) ? 'sm:col-span-2' : '';
+
+                // 依據欄位類型搭配對應 SVG 圖示 (簡介使用文件/資訊圖示)
+                const iconSvg = isIntroField
+                    ? `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                       </svg>`
+                    : `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                       </svg>`;
+
+                fieldsHtml.push(`
+                    <div class="${colSpanClass} bg-orange-50/60 border border-orange-100 rounded-2xl p-3.5 flex items-start gap-3">
+                        <div class="p-2 bg-orange-100 text-orange-600 rounded-xl shrink-0 mt-0.5">
+                            ${iconSvg}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-orange-800/70 uppercase tracking-wider">${key}</div>
+                            ${contentHtml}
+                        </div>
+                    </div>
+                `);
+            });
+
+            els.detailFields.innerHTML = fieldsHtml.length > 0 
+                ? fieldsHtml.join('') 
+                : `<p class="text-sm text-stone-400 sm:col-span-2">此店家暫無額外補充資訊。</p>`;
+
+            // 4. 自動定位 Google Maps iframe 與外部連結
+            // 組合最精準的搜尋字串：確保包含「新北市」以提升定位準確度
+            let mapQuery = '';
+            if (store.address) {
+                mapQuery = store.address.includes('新北') ? `${store.address} ${store.name}` : `新北市 ${store.address} ${store.name}`;
+            } else {
+                mapQuery = `新北市 ${store.district || ''} ${store.name}`;
+            }
+
+            const encodedQuery = encodeURIComponent(mapQuery.trim());
+            els.googleMapIframe.src = `https://maps.google.com/maps?q=${encodedQuery}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+            els.externalMapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
+            els.mapAddressLabel.textContent = store.address || `新北市 ${store.name}`;
+        };
+
+        /**
+         * 無篩選結果時的右側預設畫面
+         */
+        function renderEmptyDetail() {
+            els.detailTags.innerHTML = '';
+            els.detailName.textContent = '無符合的店家資料';
+            els.detailFields.innerHTML = `<p class="text-sm text-stone-500 sm:col-span-2">請重新調整上方的分類、分區或搜尋關鍵字。</p>`;
+            els.mapAddressLabel.textContent = '新北市';
+        }
+
+        // 綁定搜尋輸入事件
+        els.searchInput.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            applyFilters();
+        });
+
+        // 綁定重新整理按鈕
+        els.reloadBtn.addEventListener('click', () => {
+            fetchCSVData();
+        });
+
+        // 網頁載入完成後啟動資料抓取
+        window.addEventListener('DOMContentLoaded', fetchCSVData);
+    </script>
+</body>
+</html>

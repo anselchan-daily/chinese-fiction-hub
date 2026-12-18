@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>香噴噴！夢幻麵包店敲磚大冒險 - Dream Bakery Brick Adventure</title>
+    <style>
+        /* --- 基礎與重置樣式 --- */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            margin: 0;
+            padding: 0;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #2b1810;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang TC", "Microsoft JhengHei", sans-serif;
+            touch-action: none;
+            color: #4A2E1A;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: radial-gradient(circle, #FFF4DE 0%, #EFD5B5 100%);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* --- 玻璃擬態 UI 面板 --- */
+        .glass-panel {
+            background: rgba(255, 248, 238, 0.88);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid rgba(232, 173, 74, 0.5);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(138, 86, 53, 0.25);
+        }
+
+        /* --- HUD 頂部資訊欄 --- */
+        #hud {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            padding: 10px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 16px;
+            align-items: center;
+            z-index: 10;
+            pointer-events: auto;
+            max-width: calc(100vw - 24px);
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #5C3820;
+            white-space: nowrap;
+        }
+
+        .hud-value {
+            color: #A86135;
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        .hud-btn {
+            background: #E8AD4A;
+            border: 2px solid #8A5635;
+            color: #FFF;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            box-shadow: 0 4px 0 #8A5635;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        .hud-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #8A5635;
+        }
+
+        /* --- 浮動訊息與動畫 --- */
+        #speed-up-banner {
+            position: absolute;
+            top: 25%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            background: rgba(245, 163, 92, 0.95);
+            color: #FFF;
+            padding: 12px 28px;
+            border-radius: 30px;
+            font-size: 20px;
+            font-weight: bold;
+            border: 3px solid #8A5635;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 15;
+            text-align: center;
+        }
+
+        #speed-up-banner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* --- 通用彈出選單 / 遮罩 --- */
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(43, 24, 16, 0.65);
+            backdrop-filter: blur(6px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            width: 90%;
+            max-width: 480px;
+            padding: 26px 22px;
+            text-align: center;
+            background: #FFF4DE;
+            border: 4px solid #A86135;
+            border-radius: 24px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: translateY(0);
+        }
+
+        .modal-title {
+            font-size: 25px;
+            font-weight: 800;
+            color: #8A5635;
+            margin-bottom: 10px;
+            text-shadow: 1px 1px 0px #FFF;
+        }
+
+        .modal-subtitle {
+            font-size: 15px;
+            color: #A86135;
+            margin-bottom: 18px;
+            line-height: 1.5;
+        }
+
+        .btn-main {
+            background: linear-gradient(180deg, #F5A35C 0%, #E8AD4A 100%);
+            border: 3px solid #8A5635;
+            color: #FFF;
+            padding: 14px 32px;
+            font-size: 20px;
+            font-weight: 800;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #8A5635, 0 10px 20px rgba(0,0,0,0.15);
+            transition: all 0.15s ease;
+            display: inline-block;
+            margin: 8px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            width: 80%;
+            max-width: 280px;
+        }
+
+        .btn-main:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 0 #8A5635, 0 12px 22px rgba(0,0,0,0.2);
+            background: linear-gradient(180deg, #FFB06A 0%, #F5B856 100%);
+        }
+
+        .btn-main:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #8A5635;
+        }
+
+        .btn-secondary {
+            background: #EFD5B5;
+            border: 2px solid #8A5635;
+            color: #5C3820;
+            padding: 10px 20px;
+            font-size: 15px;
+            font-weight: 700;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #8A5635;
+            transition: all 0.15s ease;
+            margin: 6px;
+        }
+
+        .btn-secondary:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #8A5635;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 16px 0;
+            background: rgba(239, 213, 181, 0.4);
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px dashed #A86135;
+        }
+
+        .stat-box {
+            text-align: center;
+        }
+        .stat-label { font-size: 12px; color: #8A5635; }
+        .stat-value { font-size: 18px; font-weight: 800; color: #A86135; }
+
+        .guide-list {
+            text-align: left;
+            font-size: 13px;
+            color: #5C3820;
+            margin: 14px 0;
+            line-height: 1.6;
+        }
+
+        .guide-list li {
+            margin-bottom: 6px;
+            list-style-type: none;
+            position: relative;
+            padding-left: 22px;
+        }
+
+        .guide-list li::before {
+            content: "🥐";
+            position: absolute;
+            left: 0;
+            top: 0;
+        }
+
+        @media (max-width: 600px) {
+            #hud {
+                top: 8px;
+                right: 8px;
+                padding: 6px 10px;
+                gap: 6px 10px;
+                font-size: 12px;
+            }
+            .hud-item { font-size: 12px; }
+            .hud-value { font-size: 13px; }
+            .hud-btn { width: 30px; height: 30px; font-size: 13px; }
+            .modal-card { padding: 20px 16px; }
+            .modal-title { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD 資訊面板 (已將目標分數更換為磚塊數量) -->
+    <div id="hud" class="glass-panel">
+        <div class="hud-item">關卡: <span id="hud-level" class="hud-value">1</span></div>
+        <div class="hud-item">分數: <span id="hud-score" class="hud-value">0</span></div>
+        <div class="hud-item">磚塊: <span id="hud-bricks" class="hud-value">0 / 0</span></div>
+        <div class="hud-item">生命: <span id="hud-lives" class="hud-value">❤️❤️❤️</span></div>
+        <div class="hud-item">速度: <span id="hud-speed" class="hud-value">100%</span></div>
+        <div class="hud-item">連擊: <span id="hud-combo" class="hud-value">0</span></div>
+        <button id="btn-pause" class="hud-btn" title="暫停 (P)">⏸</button>
+        <button id="btn-restart" class="hud-btn" title="重新開始">🔄</button>
+        <button id="btn-audio" class="hud-btn" title="音效開關">🔊</button>
+    </div>
+
+    <!-- 烘焙節奏提升提示 -->
+    <div id="speed-up-banner">
+        🔥 烘焙節奏提升！<br><span style="font-size: 16px;">SPEED +8%</span>
+    </div>
+
+    <!-- 1. 首頁彈窗 -->
+    <div id="modal-start" class="modal-overlay active">
+        <div class="modal-card">
+            <div style="font-size: 48px; margin-bottom: 8px;">🥖🍞🥐🍩</div>
+            <h1 class="modal-title">香噴噴！夢幻麵包店<br>敲磚大冒險</h1>
+            <div class="modal-subtitle">Dream Bakery Brick Adventure</div>
+            
+            <ul class="guide-list">
+                <li>拖曳滑鼠或手指：移動麵包托盤</li>
+                <li>點擊畫面或【空白鍵】：發射奶油餐包與引發熱氣流</li>
+                <li>擊破全場所有可口的麵包磚塊，清空今日所有烘焙訂單！</li>
+            </ul>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">最高分數</div>
+                    <div id="start-high-score" class="stat-value">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">最高紀錄</div>
+                    <div id="start-max-level" class="stat-value">LEVEL 1</div>
+                </div>
+            </div>
+
+            <button id="btn-start-game" class="btn-main">開始營業 🥖</button>
+        </div>
+    </div>
+
+    <!-- 2. 關卡預告彈窗 -->
+    <div id="modal-level-intro" class="modal-overlay">
+        <div class="modal-card">
+            <div id="intro-level-badge" style="font-size: 16px; font-weight: 800; color: #E8AD4A;">LEVEL 1</div>
+            <h2 id="intro-level-title" class="modal-title">街角小麵包店</h2>
+            <div id="intro-level-desc" class="modal-subtitle">烘焙新手出發！將架上香噴噴的麵包磚塊全部清理乾淨吧。</div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">本關總磚塊數</div>
+                    <div id="intro-brick-count" class="stat-value">0 塊</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">基礎烘焙速度</div>
+                    <div id="intro-base-speed" class="stat-value">100%</div>
+                </div>
+            </div>
+
+            <button id="btn-launch-level" class="btn-main">準備發球 🚀</button>
+        </div>
+    </div>
+
+    <!-- 3. 關卡過關彈窗 -->
+    <div id="modal-level-clear" class="modal-overlay">
+        <div class="modal-card">
+            <div style="font-size: 48px;">🎉✨🥖</div>
+            <h2 class="modal-title">今日訂單清空完成！</h2>
+            <div id="clear-level-name" class="modal-subtitle">LEVEL 1 順利完工</div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">獲得總分</div>
+                    <div id="clear-score" class="stat-value">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">最高連擊</div>
+                    <div id="clear-combo" class="stat-value">0</div>
+                </div>
+            </div>
+
+            <button id="btn-next-level" class="btn-main">前往下一間分店 ➡️</button>
+        </div>
+    </div>
+
+    <!-- 4. 遊戲失敗彈窗 -->
+    <div id="modal-game-over" class="modal-overlay">
+        <div class="modal-card">
+            <div style="font-size: 48px;">😿🥖</div>
+            <h2 class="modal-title" style="color: #C0392B;">今日營業結束</h2>
+            <div class="modal-subtitle">麵包不小心掉到地上囉！別灰心，重新調整再出發！</div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">最終得分</div>
+                    <div id="over-score" class="stat-value">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">到達關卡</div>
+                    <div id="over-level" class="stat-value">LEVEL 1</div>
+                </div>
+            </div>
+
+            <button id="btn-retry" class="btn-main">重新開店 🔄</button>
+            <button id="btn-over-home" class="btn-secondary">返回首頁</button>
+        </div>
+    </div>
+
+    <!-- 5. 遊戲暫停彈窗 -->
+    <div id="modal-pause" class="modal-overlay">
+        <div class="modal-card">
+            <h2 class="modal-title">☕ 暫停營業中</h2>
+            <div class="modal-subtitle">喝杯熱咖啡休息一下吧！</div>
+
+            <button id="btn-resume" class="btn-main">繼續營業 ▶️</button><br>
+            <button id="btn-pause-restart" class="btn-secondary">重新本關</button>
+            <button id="btn-pause-home" class="btn-secondary">返回首頁</button>
+        </div>
+    </div>
+
+    <!-- 6. 最終通關彈窗 -->
+    <div id="modal-victory" class="modal-overlay">
+        <div class="modal-card" style="background: linear-gradient(180deg, #FFF4DE 0%, #FFE5B4 100%); border-color: #E8AD4A;">
+            <div style="font-size: 56px;">👑🥖🏆</div>
+            <h2 class="modal-title" style="color: #D4AC0D;">夢幻麵包王國正式開幕！</h2>
+            <div class="modal-subtitle">恭喜您完成全部 20 個關卡，<br>成為傳說中的頂級烘焙大師！</div>
+
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-label">最終總得分</div>
+                    <div id="victory-score" class="stat-value">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">榮譽稱號</div>
+                    <div class="stat-value" style="font-size: 14px;">🌟 烘焙之神</div>
+                </div>
+            </div>
+
+            <button id="btn-victory-home" class="btn-main">再玩一次 🔄</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ==========================================================================
+   1. 音效與音樂合成器 (Web Audio API Engine)
+   ========================================================================== */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.sfxMuted = false;
+        this.bgmMuted = false;
+        this.bgmTimer = null;
+        this.bgmStep = 0;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    play(type) {
+        if (this.sfxMuted || !this.ctx) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        switch (type) {
+            case 'click': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(200, now + 0.05);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.05);
+                break;
+            }
+            case 'launch': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.15);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+                break;
+            }
+            case 'paddle': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+                break;
+            }
+            case 'hit_brick': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(450, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.06);
+                break;
+            }
+            case 'break': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.04);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+                break;
+            }
+            case 'powerup': {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now + i * 0.05);
+                    gain.gain.setValueAtTime(0.2, now + i * 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.05 + 0.08);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.05);
+                    osc.stop(now + i * 0.05 + 0.08);
+                });
+                break;
+            }
+            case 'lose_life': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.3);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+                break;
+            }
+            case 'level_clear': {
+                const mel = [392, 523.25, 659.25, 783.99, 1046.50];
+                mel.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.3, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.2);
+                });
+                break;
+            }
+            case 'game_over': {
+                const mel = [300, 280, 260, 200];
+                mel.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(f, now + i * 0.12);
+                    gain.gain.setValueAtTime(0.3, now + i * 0.12);
+                    gain.gain.linearRampToValueAtTime(0.01, now + i * 0.12 + 0.15);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.12);
+                    osc.stop(now + i * 0.12 + 0.15);
+                });
+                break;
+            }
+            case 'speed_up': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(900, now + 0.2);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+                break;
+            }
+            case 'heatwave': {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(450, now + 0.12);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+                break;
+            }
+        }
+    }
+
+    startBGM() {
+        if (this.bgmTimer) return;
+        this.init();
+        const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23];
+        this.bgmTimer = setInterval(() => {
+            if (this.bgmMuted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const freq = notes[this.bgmStep % notes.length];
+            this.bgmStep++;
+
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+        }, 300);
+    }
+
+    stopBGM() {
+        if (this.bgmTimer) {
+            clearInterval(this.bgmTimer);
+            this.bgmTimer = null;
+        }
+    }
+}
+
+const audio = new SoundEngine();
+
+/* ==========================================================================
+   2. 麵包磚塊與關卡資料庫 (LEVEL 1 ~ LEVEL 20)
+   ========================================================================== */
+const BREAD_TYPES = {
+    toast:    { name: "吐司",    emoji: "🍞", hp: 1, score: 100, bg: "#F8C471" },
+    cookie:   { name: "餅乾",    emoji: "🍪", hp: 1, score: 120, bg: "#E59866" },
+    croissant:{ name: "可頌",    emoji: "🥐", hp: 2, score: 220, bg: "#F39C12" },
+    bagel:    { name: "貝果",    emoji: "🥯", hp: 2, score: 250, bg: "#D68910" },
+    donut:    { name: "甜甜圈",  emoji: "🍩", hp: 2, score: 280, bg: "#EC7063" },
+    muffin:   { name: "瑪芬",    emoji: "🧁", hp: 3, score: 380, bg: "#AF7AC5" },
+    waffle:   { name: "鬆餅",    emoji: "🧇", hp: 3, score: 420, bg: "#CA6F1E" },
+    pretzel:  { name: "德國結",  emoji: "🥨", hp: 4, score: 550, bg: "#BA4A00" },
+    cake:     { name: "蛋糕",    emoji: "🍰", hp: 4, score: 600, bg: "#F1948A" },
+    oven_wall:{ name: "烤箱磚",  emoji: "🧱", hp: 999, score: 0, bg: "#5D6D7E" }
+};
+
+const LEVEL_DATA = [
+    { level: 1, name: "街角小麵包店", speed: 1.0, rows: 4, cols: 7, layout: "rect" },
+    { level: 2, name: "清晨吐司工坊", speed: 1.06, rows: 5, cols: 8, layout: "wall" },
+    { level: 3, name: "奶油可頌專賣店", speed: 1.12, rows: 5, cols: 8, layout: "arc" },
+    { level: 4, name: "甜甜圈彩虹屋", speed: 1.18, rows: 6, cols: 9, layout: "circle" },
+    { level: 5, name: "午後肉桂捲咖啡館", speed: 1.24, rows: 6, cols: 9, layout: "spiral" },
+    { level: 6, name: "晨光咖啡烘焙坊", speed: 1.30, rows: 6, cols: 9, layout: "cafe" },
+    { level: 7, name: "草莓蛋糕甜點屋", speed: 1.36, rows: 7, cols: 10, layout: "cake" },
+    { level: 8, name: "法式長棍迴廊", speed: 1.42, rows: 7, cols: 10, layout: "moving_baguette" },
+    { level: 9, name: "德國結麵包廣場", speed: 1.48, rows: 7, cols: 10, layout: "plaza" },
+    { level: 10, name: "午夜巧克力烘焙室", speed: 1.55, rows: 8, cols: 11, layout: "choco_split" },
+    { level: 11, name: "蜂蜜鬆餅花園", speed: 1.62, rows: 8, cols: 11, layout: "honeycomb" },
+    { level: 12, name: "皇家下午茶沙龍", speed: 1.69, rows: 8, cols: 11, layout: "royal" },
+    { level: 13, name: "蒸氣烤箱機械房", speed: 1.76, rows: 8, cols: 11, layout: "steam" },
+    { level: 14, name: "魔法酵母實驗室", speed: 1.83, rows: 9, cols: 11, layout: "yeast_regen" },
+    { level: 15, name: "冰雪甜點冷藏室", speed: 1.90, rows: 9, cols: 11, layout: "ice_slippery" },
+    { level: 16, name: "世界麵包博覽會", speed: 1.98, rows: 9, cols: 12, layout: "expo" },
+    { level: 17, name: "黃金麥穗宮殿", speed: 2.06, rows: 9, cols: 12, layout: "golden_palace" },
+    { level: 18, name: "天空烘焙列車", speed: 2.14, rows: 9, cols: 12, layout: "sky_train" },
+    { level: 19, name: "傳說烘焙師競技場", speed: 2.22, rows: 10, cols: 12, layout: "arena" },
+    { level: 20, name: "夢幻麵包王國", speed: 2.30, rows: 10, cols: 12, layout: "boss_kingdom" }
+];
+
+/* ==========================================================================
+   3. 遊戲核心類別與邏輯 (Game Engine)
+   ========================================================================== */
+class Game {
+    constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.dpr = window.devicePixelRatio || 1;
+
+        // 狀態變數
+        this.state = 'START';
+        this.currentLevelIdx = 0;
+        this.score = 0;
+        this.highScore = parseInt(localStorage.getItem('bakery_high_score') || '0');
+        this.maxLevel = parseInt(localStorage.getItem('bakery_max_level') || '1');
+        this.lives = 3;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.brickDestroyedCount = 0;
+        this.totalBricksInLevel = 0;
+        this.extraSpeedMultiplier = 1.0;
+
+        // 實體物件
+        this.paddle = null;
+        this.balls = [];
+        this.bricks = [];
+        this.items = [];
+        this.particles = [];
+        this.bgParticles = [];
+
+        // 輸入控制
+        this.pointerX = 0;
+
+        // 時間記錄
+        this.lastTime = 0;
+
+        this.initCanvas();
+        this.initEvents();
+        this.initBGParticles();
+        this.updateHUD();
+
+        requestAnimationFrame((t) => this.gameLoop(t));
+    }
+
+    initCanvas() {
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = this.width * this.dpr;
+        this.canvas.height = this.height * this.dpr;
+        this.ctx.scale(this.dpr, this.dpr);
+    }
+
+    initEvents() {
+        window.addEventListener('resize', () => this.initCanvas());
+
+        const updatePointer = (clientX) => {
+            this.pointerX = clientX;
+            if (this.paddle) {
+                this.paddle.targetX = clientX - this.paddle.width / 2;
+            }
+        };
+
+        window.addEventListener('mousemove', (e) => updatePointer(e.clientX));
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updatePointer(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        const handleAction = () => {
+            if (this.state === 'PLAYING') {
+                let launched = false;
+                this.balls.forEach(ball => {
+                    if (ball.stuck) {
+                        ball.stuck = false;
+                        ball.vx = (Math.random() - 0.5) * 4;
+                        ball.vy = -Math.abs(ball.speed);
+                        launched = true;
+                    }
+                });
+                if (launched) {
+                    audio.play('launch');
+                } else {
+                    // 空白鍵或點擊發射後：觸發烘焙熱浪氣流衝擊 (熱浪波動效果)
+                    this.triggerHeatwave();
+                }
+            }
+        };
+
+        window.addEventListener('click', (e) => {
+            if (e.target.closest('#hud') || e.target.closest('.modal-card')) return;
+            handleAction();
+        });
+
+        window.addEventListener('touchend', (e) => {
+            if (e.target.closest('#hud') || e.target.closest('.modal-card')) return;
+            handleAction();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handleAction();
+            }
+            if (e.code === 'KeyP') this.togglePause();
+        });
+
+        // UI 按鈕綁定
+        document.getElementById('btn-start-game').onclick = () => this.startNewGame();
+        document.getElementById('btn-launch-level').onclick = () => this.startCurrentLevel();
+        document.getElementById('btn-next-level').onclick = () => this.nextLevel();
+        document.getElementById('btn-retry').onclick = () => this.retryLevel();
+        document.getElementById('btn-over-home').onclick = () => this.showStartScreen();
+        document.getElementById('btn-pause').onclick = () => this.togglePause();
+        document.getElementById('btn-resume').onclick = () => this.togglePause();
+        document.getElementById('btn-restart').onclick = () => this.retryLevel();
+        document.getElementById('btn-pause-restart').onclick = () => { this.togglePause(); this.retryLevel(); };
+        document.getElementById('btn-pause-home').onclick = () => { this.togglePause(); this.showStartScreen(); };
+        document.getElementById('btn-victory-home').onclick = () => this.showStartScreen();
+
+        const btnAudio = document.getElementById('btn-audio');
+        btnAudio.onclick = () => {
+            audio.sfxMuted = !audio.sfxMuted;
+            audio.bgmMuted = audio.sfxMuted;
+            btnAudio.innerText = audio.sfxMuted ? '🔇' : '🔊';
+            if (!audio.bgmMuted) audio.startBGM();
+            else audio.stopBGM();
+        };
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && this.state === 'PLAYING') {
+                this.state = 'PAUSED';
+                document.getElementById('modal-pause').classList.add('active');
+            }
+        });
+    }
+
+    triggerHeatwave() {
+        if (!this.paddle) return;
+        audio.play('heatwave');
+        // 產生托盤熱氣流微粒
+        for (let i = 0; i < 15; i++) {
+            this.particles.push(new Particle(
+                this.paddle.x + Math.random() * this.paddle.width,
+                this.paddle.y,
+                '#FF9F43'
+            ));
+        }
+    }
+
+    initBGParticles() {
+        this.bgParticles = [];
+        for (let i = 0; i < 45; i++) {
+            this.bgParticles.push({
+                x: Math.random() * this.width,
+                y: Math.random() * this.height,
+                radius: Math.random() * 2.5 + 1,
+                vy: -Math.random() * 0.3 - 0.1,
+                vx: (Math.random() - 0.5) * 0.25,
+                alpha: Math.random() * 0.6 + 0.2
+            });
+        }
+    }
+
+    showStartScreen() {
+        this.state = 'START';
+        this.hideAllModals();
+        document.getElementById('modal-start').classList.add('active');
+        document.getElementById('start-high-score').innerText = this.highScore.toLocaleString();
+        document.getElementById('start-max-level').innerText = `LEVEL ${this.maxLevel}`;
+    }
+
+    startNewGame() {
+        audio.init();
+        audio.startBGM();
+        this.score = 0;
+        this.lives = 3;
+        this.currentLevelIdx = 0;
+        this.showLevelIntro();
+    }
+
+    showLevelIntro() {
+        this.state = 'INTRO';
+        this.hideAllModals();
+        const data = LEVEL_DATA[this.currentLevelIdx];
+        
+        // 預先計算本關可消除磚塊總數
+        let count = this.calculateLevelBricksCount(data);
+        this.totalBricksInLevel = count;
+
+        document.getElementById('intro-level-badge').innerText = `LEVEL ${data.level} / 20`;
+        document.getElementById('intro-level-title').innerText = data.name;
+        document.getElementById('intro-brick-count').innerText = `${count} 塊麵包`;
+        document.getElementById('intro-base-speed').innerText = `${Math.round(data.speed * 100)}%`;
+        document.getElementById('modal-level-intro').classList.add('active');
+    }
+
+    calculateLevelBricksCount(data) {
+        let count = 0;
+        for (let r = 0; r < data.rows; r++) {
+            for (let c = 0; c < data.cols; c++) {
+                if (data.level >= 8 && (r + c) % 7 === 0 && Math.random() < 0.1) continue; // 牆面磚
+                count++;
+            }
+        }
+        return count;
+    }
+
+    startCurrentLevel() {
+        this.hideAllModals();
+        this.state = 'PLAYING';
+        this.brickDestroyedCount = 0;
+        this.extraSpeedMultiplier = 1.0;
+        this.combo = 0;
+
+        const levelData = LEVEL_DATA[this.currentLevelIdx];
+
+        // 初始化擋板
+        const pWidth = Math.min(130, this.width * 0.22);
+        this.paddle = new Paddle(this.width / 2 - pWidth / 2, this.height - 65, pWidth, 18);
+
+        // 初始化奶油餐包球
+        this.balls = [new Ball(this.paddle.x + this.paddle.width / 2, this.paddle.y - 10, levelData.speed)];
+
+        // 生成麵包磚塊陣列
+        this.buildBricks(levelData);
+
+        this.items = [];
+        this.particles = [];
+        this.updateHUD();
+    }
+
+    buildBricks(data) {
+        this.bricks = [];
+        const margin = 12;
+        const topOffset = 85;
+        const availableWidth = this.width - margin * 2;
+        const colWidth = availableWidth / data.cols;
+        const rowHeight = Math.min(34, (this.height * 0.38) / data.rows);
+
+        const breadTypeList = ['toast', 'cookie', 'croissant', 'bagel', 'donut', 'muffin', 'waffle', 'pretzel', 'cake'];
+
+        for (let r = 0; r < data.rows; r++) {
+            for (let c = 0; c < data.cols; c++) {
+                let x = margin + c * colWidth + 2;
+                let y = topOffset + r * rowHeight + 2;
+                let w = colWidth - 4;
+                let h = rowHeight - 4;
+
+                let isUnbreakable = false;
+                let typeKey = breadTypeList[(r + c) % breadTypeList.length];
+
+                // 較高關卡偶爾出現烤箱磚 (不可破壞)
+                if (data.level >= 8 && r > 1 && (r * 3 + c) % 11 === 0) {
+                    isUnbreakable = true;
+                    typeKey = 'oven_wall';
+                } else {
+                    // 根據關卡與行數分配耐久度更高的麵包
+                    if (r === 0) typeKey = 'cake';
+                    else if (r === 1) typeKey = 'pretzel';
+                    else if (r === 2) typeKey = 'waffle';
+                    else if (r === 3) typeKey = 'muffin';
+                    else typeKey = breadTypeList[Math.floor(Math.random() * breadTypeList.length)];
+                }
+
+                this.bricks.push(new Brick(x, y, w, h, typeKey, isUnbreakable, r, c));
+            }
+        }
+
+        // 計算可消除磚塊總數
+        this.totalBricksInLevel = this.bricks.filter(b => !b.isUnbreakable).length;
+    }
+
+    togglePause() {
+        if (this.state === 'PLAYING') {
+            this.state = 'PAUSED';
+            document.getElementById('modal-pause').classList.add('active');
+        } else if (this.state === 'PAUSED') {
+            this.state = 'PLAYING';
+            document.getElementById('modal-pause').classList.remove('active');
+        }
+    }
+
+    retryLevel() {
+        this.startCurrentLevel();
+    }
+
+    nextLevel() {
+        this.currentLevelIdx++;
+        if (this.currentLevelIdx >= LEVEL_DATA.length) {
+            this.showVictory();
+        } else {
+            if (this.currentLevelIdx + 1 > this.maxLevel) {
+                this.maxLevel = this.currentLevelIdx + 1;
+                localStorage.setItem('bakery_max_level', this.maxLevel);
+            }
+            this.showLevelIntro();
+        }
+    }
+
+    showVictory() {
+        this.state = 'VICTORY';
+        audio.play('level_clear');
+        this.hideAllModals();
+        document.getElementById('victory-score').innerText = this.score.toLocaleString();
+        document.getElementById('modal-victory').classList.add('active');
+    }
+
+    hideAllModals() {
+        document.querySelectorAll('.modal-overlay').forEach(el => el.classList.remove('active'));
+    }
+
+    gameLoop(timestamp) {
+        let dt = (timestamp - this.lastTime) / 1000;
+        if (isNaN(dt) || dt > 0.1) dt = 0.016;
+        this.lastTime = timestamp;
+
+        this.update(dt);
+        this.render();
+
+        requestAnimationFrame((t) => this.gameLoop(t));
+    }
+
+    update(dt) {
+        // 背景空氣麵粉粒子動態
+        this.bgParticles.forEach(p => {
+            p.y += p.vy;
+            p.x += p.vx;
+            if (p.y < 0) p.y = this.height;
+            if (p.x < 0) p.x = this.width;
+            if (p.x > this.width) p.x = 0;
+        });
+
+        if (this.state !== 'PLAYING') return;
+
+        // 更新麵包托盤
+        this.paddle.update(dt, this.width);
+
+        // 更新球體
+        for (let i = this.balls.length - 1; i >= 0; i--) {
+            const ball = this.balls[i];
+            ball.update(dt, this.paddle);
+
+            // 邊界碰撞
+            if (ball.x - ball.radius < 0) { ball.x = ball.radius; ball.vx *= -1; audio.play('hit_brick'); }
+            if (ball.x + ball.radius > this.width) { ball.x = this.width - ball.radius; ball.vx *= -1; audio.play('hit_brick'); }
+            if (ball.y - ball.radius < 0) { ball.y = ball.radius; ball.vy *= -1; audio.play('hit_brick'); }
+
+            // 托盤碰撞
+            if (ball.vy > 0 && this.checkBallPaddleCollision(ball, this.paddle)) {
+                this.combo = 0;
+                this.updateHUD();
+                audio.play('paddle');
+                
+                this.paddle.bounceAnim = 1.0;
+
+                let hitPos = (ball.x - (this.paddle.x + this.paddle.width / 2)) / (this.paddle.width / 2);
+                hitPos = Math.max(-0.9, Math.min(0.9, hitPos));
+                let angle = hitPos * (Math.PI / 3);
+                let speed = Math.hypot(ball.vx, ball.vy);
+                ball.vx = speed * Math.sin(angle);
+                ball.vy = -speed * Math.cos(angle);
+            }
+
+            // 磚塊碰撞
+            this.checkBallBricksCollision(ball);
+
+            // 掉落底部
+            if (ball.y - ball.radius > this.height) {
+                this.balls.splice(i, 1);
+            }
+        }
+
+        // 所有球掉落
+        if (this.balls.length === 0) {
+            this.lives--;
+            this.combo = 0;
+            this.extraSpeedMultiplier = Math.max(1.0, this.extraSpeedMultiplier * 0.9);
+            audio.play('lose_life');
+            this.updateHUD();
+
+            if (this.lives <= 0) {
+                this.state = 'GAMEOVER';
+                audio.play('game_over');
+                document.getElementById('over-score').innerText = this.score.toLocaleString();
+                document.getElementById('over-level').innerText = `LEVEL ${LEVEL_DATA[this.currentLevelIdx].level}`;
+                document.getElementById('modal-game-over').classList.add('active');
+            } else {
+                const data = LEVEL_DATA[this.currentLevelIdx];
+                this.balls.push(new Ball(this.paddle.x + this.paddle.width / 2, this.paddle.y - 10, data.speed * this.extraSpeedMultiplier));
+            }
+        }
+
+        // 掉落道具更新
+        for (let i = this.items.length - 1; i >= 0; i--) {
+            const item = this.items[i];
+            item.update(dt);
+
+            if (item.y + item.height >= this.paddle.y &&
+                item.y <= this.paddle.y + this.paddle.height &&
+                item.x + item.width >= this.paddle.x &&
+                item.x <= this.paddle.x + this.paddle.width) {
+                
+                this.applyPowerup(item.type);
+                audio.play('powerup');
+                this.items.splice(i, 1);
+                continue;
+            }
+
+            if (item.y > this.height) {
+                this.items.splice(i, 1);
+            }
+        }
+
+        this.bricks.forEach(b => b.update(dt, this.width));
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            this.particles[i].update(dt);
+            if (this.particles[i].alpha <= 0) this.particles.splice(i, 1);
+        }
+
+        // 通關判定：可消除磚塊全部為 0 即完成！
+        const breakableBricksLeft = this.bricks.filter(b => !b.isUnbreakable).length;
+        if (breakableBricksLeft === 0) {
+            this.state = 'CLEAR';
+            audio.play('level_clear');
+            document.getElementById('clear-level-name').innerText = `${LEVEL_DATA[this.currentLevelIdx].name} 全面完工！`;
+            document.getElementById('clear-score').innerText = this.score.toLocaleString();
+            document.getElementById('clear-combo').innerText = `${this.maxCombo} 連擊`;
+            document.getElementById('modal-level-clear').classList.add('active');
+        }
+    }
+
+    checkBallPaddleCollision(ball, paddle) {
+        return ball.x + ball.radius >= paddle.x &&
+               ball.x - ball.radius <= paddle.x + paddle.width &&
+               ball.y + ball.radius >= paddle.y &&
+               ball.y - ball.radius <= paddle.y + paddle.height;
+    }
+
+    checkBallBricksCollision(ball) {
+        for (let i = this.bricks.length - 1; i >= 0; i--) {
+            const b = this.bricks[i];
+            if (ball.x + ball.radius > b.x &&
+                ball.x - ball.radius < b.x + b.width &&
+                ball.y + ball.radius > b.y &&
+                ball.y - ball.radius < b.y + b.height) {
+
+                if (!ball.isPenetrating) {
+                    let overlapLeft = (ball.x + ball.radius) - b.x;
+                    let overlapRight = (b.x + b.width) - (ball.x - ball.radius);
+                    let overlapTop = (ball.y + ball.radius) - b.y;
+                    let overlapBottom = (b.y + b.height) - (ball.y - ball.radius);
+
+                    let minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+
+                    if (minOverlap === overlapLeft || minOverlap === overlapRight) ball.vx *= -1;
+                    else ball.vy *= -1;
+                }
+
+                if (b.isUnbreakable && !ball.isPenetrating && !ball.isBomb) {
+                    audio.play('hit_brick');
+                    break;
+                }
+
+                let damage = ball.isBomb ? 99 : 1;
+                b.hp -= damage;
+
+                this.createSparks(b.x + b.width / 2, b.y + b.height / 2, b.color);
+
+                if (b.hp <= 0) {
+                    audio.play('break');
+                    this.bricks.splice(i, 1);
+
+                    this.combo++;
+                    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+                    
+                    let basePts = b.scoreValue;
+                    let multiplier = 1.0;
+                    if (this.combo >= 30) multiplier = 2.0;
+                    else if (this.combo >= 20) multiplier = 1.5;
+                    else if (this.combo >= 10) multiplier = 1.25;
+                    else if (this.combo >= 5) multiplier = 1.1;
+
+                    this.score += Math.round(basePts * multiplier);
+
+                    if (this.score > this.highScore) {
+                        this.highScore = this.score;
+                        localStorage.setItem('bakery_high_score', this.highScore);
+                    }
+
+                    // 速度提升機制
+                    this.brickDestroyedCount++;
+                    if (this.brickDestroyedCount % 8 === 0) {
+                        this.extraSpeedMultiplier = Math.min(2.5, this.extraSpeedMultiplier * 1.08);
+                        this.showSpeedUpBanner();
+                        audio.play('speed_up');
+                    }
+
+                    // 道具掉落機率 (18%)
+                    if (Math.random() < 0.18) {
+                        this.spawnItem(b.x + b.width / 2, b.y + b.height / 2);
+                    }
+                } else {
+                    audio.play('hit_brick');
+                }
+
+                this.updateHUD();
+                break;
+            }
+        }
+    }
+
+    showSpeedUpBanner() {
+        const banner = document.getElementById('speed-up-banner');
+        banner.classList.add('show');
+        setTimeout(() => banner.classList.remove('show'), 1500);
+    }
+
+    spawnItem(x, y) {
+        const types = ['expand', 'multiball', 'penetrate', 'bomb', 'slow', 'life', 'score2x', 'shrink', 'fast'];
+        let pool = types;
+        if (this.currentLevelIdx < 5) {
+            pool = types.filter(t => t !== 'shrink' && t !== 'fast');
+        }
+        const choice = pool[Math.floor(Math.random() * pool.length)];
+        this.items.push(new PowerItem(x, y, choice));
+    }
+
+    applyPowerup(type) {
+        switch (type) {
+            case 'expand':
+                this.paddle.width = Math.min(this.width * 0.4, this.paddle.width * 1.35);
+                setTimeout(() => this.paddle.width = Math.min(130, this.width * 0.22), 12000);
+                break;
+            case 'shrink':
+                this.paddle.width = Math.max(60, this.paddle.width * 0.75);
+                setTimeout(() => this.paddle.width = Math.min(130, this.width * 0.22), 8000);
+                break;
+            case 'multiball':
+                if (this.balls.length > 0 && this.balls.length < 5) {
+                    const base = this.balls[0];
+                    for (let i = 0; i < 2; i++) {
+                        let nb = new Ball(base.x, base.y, base.speed);
+                        nb.stuck = false;
+                        nb.vx = (Math.random() - 0.5) * 6;
+                        nb.vy = -Math.abs(base.speed);
+                        this.balls.push(nb);
+                    }
+                }
+                break;
+            case 'penetrate':
+                this.balls.forEach(b => {
+                    b.isPenetrating = true;
+                    setTimeout(() => b.isPenetrating = false, 8000);
+                });
+                break;
+            case 'bomb':
+                this.balls.forEach(b => {
+                    b.isBomb = true;
+                    setTimeout(() => b.isBomb = false, 6000);
+                });
+                break;
+            case 'slow':
+                this.extraSpeedMultiplier = Math.max(0.8, this.extraSpeedMultiplier * 0.8);
+                break;
+            case 'fast':
+                this.extraSpeedMultiplier = Math.min(2.5, this.extraSpeedMultiplier * 1.2);
+                break;
+            case 'life':
+                if (this.lives < 5) this.lives++;
+                break;
+            case 'score2x':
+                this.score += 500;
+                break;
+        }
+        this.updateHUD();
+    }
+
+    createSparks(x, y, color) {
+        for (let i = 0; i < 12; i++) {
+            this.particles.push(new Particle(x, y, color || '#F5A35C'));
+        }
+    }
+
+    updateHUD() {
+        document.getElementById('hud-level').innerText = `${LEVEL_DATA[this.currentLevelIdx].level}`;
+        document.getElementById('hud-score').innerText = this.score.toLocaleString();
+        
+        // 顯示剩餘磚塊數 / 總磚塊數
+        const leftCount = this.bricks.filter(b => !b.isUnbreakable).length;
+        document.getElementById('hud-bricks').innerText = `${leftCount} / ${this.totalBricksInLevel}`;
+
+        document.getElementById('hud-lives').innerText = '❤️'.repeat(this.lives);
+        
+        let curSpeed = Math.round(LEVEL_DATA[this.currentLevelIdx].speed * this.extraSpeedMultiplier * 100);
+        document.getElementById('hud-speed').innerText = `${curSpeed}%`;
+        document.getElementById('hud-combo').innerText = `${this.combo}`;
+    }
+
+    render() {
+        this.ctx.clearRect(0, 0, this.width, this.height);
+
+        // 1. 繪製沉浸式麵包店場景背景
+        this.renderImmersiveBakeryBackground();
+
+        // 2. 繪製麵包磚塊
+        this.bricks.forEach(b => b.render(this.ctx));
+
+        // 3. 繪製掉落道具
+        this.items.forEach(it => it.render(this.ctx));
+
+        // 4. 繪製麵包托盤
+        if (this.paddle) this.paddle.render(this.ctx);
+
+        // 5. 繪製黃金餐包球
+        this.balls.forEach(b => b.render(this.ctx));
+
+        // 6. 繪製烘焙粒子特效
+        this.particles.forEach(p => p.render(this.ctx));
+    }
+
+    /* --- 2. 麵包店沉浸式背景繪製邏輯 --- */
+    renderImmersiveBakeryBackground() {
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+
+        // 1. 牆面暖色磚牆與漸層背景
+        let wallGrad = ctx.createLinearGradient(0, 0, 0, h);
+        wallGrad.addColorStop(0, '#FFF5E4');
+        wallGrad.addColorStop(0.65, '#EAD2B4');
+        wallGrad.addColorStop(1, '#A06840');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. 溫馨木質地板 (底部 22%)
+        const floorY = h * 0.78;
+        let floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
+        floorGrad.addColorStop(0, '#7A4A28');
+        floorGrad.addColorStop(1, '#422410');
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, floorY, w, h - floorY);
+
+        // 地板木紋縫隙線
+        ctx.strokeStyle = 'rgba(40, 20, 10, 0.4)';
+        ctx.lineWidth = 2;
+        for (let y = floorY + 18; y < h; y += 22) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+        }
+
+        // 3. 木製展示櫃與多層麵包展示架 (背景兩側與中間)
+        ctx.fillStyle = '#6E3F20';
+        // 橫向主烘焙展示架
+        ctx.fillRect(0, h * 0.22, w, 12);
+        ctx.fillRect(0, h * 0.42, w, 12);
+        ctx.fillRect(0, h * 0.62, w, 14);
+
+        // 4. 黑板菜單 (Chalkboard Menu) - 位於牆面上方
+        const mbW = Math.min(220, w * 0.38);
+        const mbH = 75;
+        const mbX = w / 2 - mbW / 2;
+        const mbY = 16;
+
+        ctx.fillStyle = '#1E2A22'; // 黑板綠
+        ctx.beginPath();
+        ctx.roundRect(mbX, mbY, mbW, mbH, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#9C663B'; // 木框
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // 黑板文字與圖案
+        ctx.fillStyle = '#E8E8E8';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('📋 今日現烤手作麵包 ☕', mbX + mbW / 2, mbY + 20);
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = '#F5B041';
+        ctx.fillText('🥐可頌 🍞吐司 🥯貝果 🍩甜圈', mbX + mbW / 2, mbY + 42);
+        ctx.fillStyle = '#7DCEA0';
+        ctx.fillText('🔥 剛出爐・限量發售中', mbX + mbW / 2, mbY + 60);
+
+        // 5. 展示架上的麵包點心裝飾 (法國長棍、可頌、肉桂捲、丹麥麵包等)
+        ctx.font = '22px sans-serif';
+        ctx.textAlign = 'center';
+
+        // 展示架一 (h * 0.22)
+        const shelf1Y = h * 0.22 - 6;
+        if (w > 400) {
+            ctx.fillText('🥖', w * 0.08, shelf1Y);
+            ctx.fillText('🥐', w * 0.16, shelf1Y);
+            ctx.fillText('🌀', w * 0.84, shelf1Y);
+            ctx.fillText('🥖', w * 0.92, shelf1Y);
+        }
+
+        // 展示架二 (h * 0.42)
+        const shelf2Y = h * 0.42 - 6;
+        if (w > 400) {
+            ctx.fillText('🥯', w * 0.06, shelf2Y);
+            ctx.fillText('🍩', w * 0.14, shelf2Y);
+            ctx.fillText('🧁', w * 0.86, shelf2Y);
+            ctx.fillText('🍰', w * 0.94, shelf2Y);
+        }
+
+        // 6. 烘焙烤箱 (發光爐火) - 左下角
+        if (w > 500) {
+            const ovenX = 18;
+            const ovenY = h * 0.65;
+            ctx.fillStyle = '#4A4A4A';
+            ctx.beginPath();
+            ctx.roundRect(ovenX, ovenY, 80, 65, 8);
+            ctx.fill();
+
+            // 烤箱玻璃門與橘紅火焰光暈
+            let fireGrad = ctx.createRadialGradient(ovenX + 40, ovenY + 35, 5, ovenX + 40, ovenY + 35, 30);
+            fireGrad.addColorStop(0, '#FF5722');
+            fireGrad.addColorStop(0.7, '#FFC107');
+            fireGrad.addColorStop(1, '#333');
+            ctx.fillStyle = fireGrad;
+            ctx.fillRect(ovenX + 10, ovenY + 12, 60, 40);
+
+            ctx.font = '16px sans-serif';
+            ctx.fillText('🍞', ovenX + 40, ovenY + 38);
+        }
+
+        // 7. 咖啡機與收銀台 - 右下角
+        if (w > 500) {
+            const counterX = w - 100;
+            const counterY = h * 0.66;
+            ctx.fillStyle = '#3E2723';
+            ctx.fillRect(counterX, counterY, 85, 60);
+
+            ctx.font = '22px sans-serif';
+            ctx.fillText('☕', counterX + 25, counterY + 32);
+            ctx.fillText('📟', counterX + 62, counterY + 32);
+        }
+
+        // 8. 麵粉袋 - 地板角落
+        ctx.font = '24px sans-serif';
+        ctx.fillText('🛍️', 30, floorY + 32);
+        ctx.fillText('🌾', 58, floorY + 32);
+
+        // 9. 烘焙吊燈光暈 (暖黃光照)
+        const lampX1 = w * 0.22;
+        const lampX2 = w * 0.78;
+
+        [lampX1, lampX2].forEach(lx => {
+            // 吊線
+            ctx.strokeStyle = '#4A2E1A';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(lx, 0);
+            ctx.lineTo(lx, 35);
+            ctx.stroke();
+
+            // 燈罩
+            ctx.fillStyle = '#D4AC0D';
+            ctx.beginPath();
+            ctx.arc(lx, 35, 12, Math.PI, 0);
+            ctx.fill();
+
+            // 光暈
+            let lampGrad = ctx.createRadialGradient(lx, 35, 5, lx, 35, 220);
+            lampGrad.addColorStop(0, 'rgba(255, 235, 170, 0.45)');
+            lampGrad.addColorStop(1, 'rgba(255, 235, 170, 0)');
+            ctx.fillStyle = lampGrad;
+            ctx.beginPath();
+            ctx.arc(lx, 35, 220, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // 10. 緩慢飄動的麵粉微粒效果
+        ctx.fillStyle = '#FFFFFF';
+        this.bgParticles.forEach(p => {
+            ctx.globalAlpha = p.alpha;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1.0;
+    }
+}
+
+/* ==========================================================================
+   4. 遊戲物件類別 (Paddle, Ball, Brick, Item, Particle)
+   ========================================================================== */
+
+// 麵包托盤擋板
+class Paddle {
+    constructor(x, y, width, height) {
+        this.x = x;
+        this.y = y;
+        this.targetX = x;
+        this.width = width;
+        this.height = height;
+        this.bounceAnim = 0;
+    }
+
+    update(dt, screenWidth) {
+        this.x += (this.targetX - this.x) * 0.28;
+        this.x = Math.max(0, Math.min(screenWidth - this.width, this.x));
+
+        if (this.bounceAnim > 0) {
+            this.bounceAnim -= dt * 5;
+            if (this.bounceAnim < 0) this.bounceAnim = 0;
+        }
+    }
+
+    render(ctx) {
+        ctx.save();
+        let offsetY = Math.sin(this.bounceAnim * Math.PI) * 4;
+
+        // 木製托盤外框
+        ctx.fillStyle = '#8A5635';
+        ctx.beginPath();
+        ctx.roundRect(this.x, this.y + offsetY, this.width, this.height, 10);
+        ctx.fill();
+
+        // 內層烘焙墊布
+        ctx.fillStyle = '#EFD5B5';
+        ctx.beginPath();
+        ctx.roundRect(this.x + 4, this.y + 3 + offsetY, this.width - 8, this.height - 6, 6);
+        ctx.fill();
+
+        // 格紋紋理
+        ctx.strokeStyle = 'rgba(168, 97, 53, 0.35)';
+        ctx.lineWidth = 1;
+        for (let ix = this.x + 10; ix < this.x + this.width - 10; ix += 12) {
+            ctx.beginPath();
+            ctx.moveTo(ix, this.y + 3 + offsetY);
+            ctx.lineTo(ix, this.y + this.height - 3 + offsetY);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+}
+
+// 發光黃金奶油餐包球
+class Ball {
+    constructor(x, y, baseSpeed) {
+        this.x = x;
+        this.y = y;
+        this.radius = 9;
+        this.speed = 430 * baseSpeed;
+        this.vx = (Math.random() - 0.5) * 200;
+        this.vy = -this.speed;
+        this.stuck = true;
+        this.stuckOffsetX = 0;
+        this.isPenetrating = false;
+        this.isBomb = false;
+    }
+
+    update(dt, paddle) {
+        if (this.stuck) {
+            this.x = paddle.x + paddle.width / 2 + this.stuckOffsetX;
+            this.y = paddle.y - this.radius - 2;
+            return;
+        }
+
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+
+        let speed = Math.hypot(this.vx, this.vy);
+        if (Math.abs(this.vy) < speed * 0.2) {
+            this.vy = (this.vy < 0 ? -1 : 1) * speed * 0.3;
+        }
+    }
+
+    render(ctx) {
+        ctx.save();
+
+        ctx.shadowColor = this.isBomb ? '#C0392B' : (this.isPenetrating ? '#E74C3C' : '#E8AD4A');
+        ctx.shadowBlur = 12;
+
+        ctx.fillStyle = this.isBomb ? '#333' : (this.isPenetrating ? '#E74C3C' : '#F5A35C');
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFF4DE';
+        ctx.beginPath();
+        ctx.arc(this.x - 3, this.y - 3, this.radius * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+/* # 1. 麵包磚塊類別 */
+class Brick {
+    constructor(x, y, w, h, typeKey, isUnbreakable, row, col) {
+        this.x = x;
+        this.y = y;
+        this.width = w;
+        this.height = h;
+        this.typeKey = typeKey;
+        
+        const info = BREAD_TYPES[typeKey] || BREAD_TYPES['toast'];
+        this.name = info.name;
+        this.emoji = info.emoji;
+        this.maxHp = isUnbreakable ? 999 : info.hp;
+        this.hp = this.maxHp;
+        this.scoreValue = info.score;
+        this.color = info.bg;
+        this.isUnbreakable = isUnbreakable;
+        this.row = row;
+        this.col = col;
+
+        this.initialX = x;
+        this.moveTimer = Math.random() * Math.PI * 2;
+    }
+
+    update(dt) {
+        if (this.typeKey === 'moving_baguette') {
+            this.moveTimer += dt * 2;
+            this.x = this.initialX + Math.sin(this.moveTimer) * 25;
+        }
+    }
+
+    render(ctx) {
+        ctx.save();
+
+        // 磚塊底色 tile
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.roundRect(this.x, this.y, this.width, this.height, 8);
+        ctx.fill();
+
+        // 邊框
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(this.x + 1, this.y + 1, this.width - 2, this.height - 2);
+
+        // 渲染麵包 Emoji 圖示
+        ctx.font = `${Math.min(this.height * 0.65, 18)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.emoji, this.x + this.width / 2, this.y + this.height / 2);
+
+        // 如果血量 > 1，右上角顯示剩餘耐久度點點
+        if (this.maxHp > 1 && !this.isUnbreakable) {
+            ctx.fillStyle = '#FFF';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.fillText(`${this.hp}`, this.x + this.width - 6, this.y + 8);
+        }
+
+        // 受損裂痕繪製
+        let damageRatio = this.hp / this.maxHp;
+        if (damageRatio < 1.0 && !this.isUnbreakable) {
+            ctx.strokeStyle = 'rgba(60, 30, 10, 0.5)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(this.x + 4, this.y + 4);
+            ctx.lineTo(this.x + this.width * 0.5, this.y + this.height * 0.6);
+            ctx.lineTo(this.x + this.width - 4, this.y + this.height - 4);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+}
+
+// 掉落道具
+class PowerItem {
+    constructor(x, y, type) {
+        this.x = x;
+        this.y = y;
+        this.width = 28;
+        this.height = 28;
+        this.type = type;
+        this.vy = 120;
+    }
+
+    update(dt) {
+        this.y += this.vy * dt;
+    }
+
+    render(ctx) {
+        ctx.save();
+
+        let icon = '🎁';
+        let bg = '#E8AD4A';
+
+        switch (this.type) {
+            case 'expand': icon = '↔️'; bg = '#2ECC71'; break;
+            case 'shrink': icon = '🤏'; bg = '#E74C3C'; break;
+            case 'multiball': icon = '🎾'; bg = '#3498DB'; break;
+            case 'penetrate': icon = '🔥'; bg = '#E67E22'; break;
+            case 'bomb': icon = '💣'; bg = '#9B59B6'; break;
+            case 'slow': icon = '🐌'; bg = '#1ABC9C'; break;
+            case 'fast': icon = '⚡'; bg = '#E74C3C'; break;
+            case 'life': icon = '❤️'; bg = '#FD79A8'; break;
+            case 'score2x': icon = '💎'; bg = '#F1C40F'; break;
+        }
+
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(this.x + this.width / 2, this.y + this.height / 2, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(icon, this.x + this.width / 2, this.y + this.height / 2 + 5);
+
+        ctx.restore();
+    }
+}
+
+// 面包碎屑粒子
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        this.radius = Math.random() * 3 + 2;
+        let angle = Math.random() * Math.PI * 2;
+        let speed = Math.random() * 180 + 40;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.alpha = 1.0;
+    }
+
+    update(dt) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.alpha -= dt * 2.0;
+        if (this.alpha < 0) this.alpha = 0;
+    }
+
+    render(ctx) {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+window.onload = () => {
+    window.gameInstance = new Game();
+};
+</script>
+</body>
+</html>

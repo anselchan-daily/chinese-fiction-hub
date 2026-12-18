@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>太鼓咚咚鏘：奇幻冒險節奏之旅</title>
+    <!-- Tailwind CSS CDN for visual depth and layout utilities -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030712;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #ffffff;
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+
+        /* UI Layer Overlay */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px 18px;
+        }
+
+        /* RPG Header Dashboard */
+        .top-dashboard {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 280px 1fr 280px;
+            align-items: center;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        .hud-card {
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.8));
+            border: 2px solid #eab308;
+            border-radius: 14px;
+            padding: 8px 14px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6), inset 0 0 10px rgba(234, 179, 8, 0.15);
+        }
+
+        /* Grid Bar Indicators */
+        .grid-container {
+            display: flex;
+            gap: 2px;
+            height: 10px;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 2px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            overflow: hidden;
+        }
+
+        .grid-block {
+            flex: 1;
+            height: 100%;
+            border-radius: 2px;
+            background-color: #1e293b;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .grid-block.active-red {
+            background: linear-gradient(180deg, #f87171 0%, #ef4444 100%);
+            box-shadow: 0 0 6px #ef4444;
+        }
+
+        .grid-block.active-yellow {
+            background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+            box-shadow: 0 0 6px #eab308;
+        }
+
+        /* Touch Zone Guidance Overlay for Mobile */
+        .touch-zones-hint {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            z-index: 5;
+            opacity: 0.3;
+            transition: opacity 0.5s ease;
+        }
+
+        .touch-left {
+            flex: 1;
+            border-right: 2px dashed rgba(239, 68, 68, 0.6);
+            background: linear-gradient(to right, rgba(239, 68, 68, 0.12), transparent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.8rem;
+            color: #fca5a5;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+        }
+
+        .touch-right {
+            flex: 1;
+            background: linear-gradient(to left, rgba(234, 179, 8, 0.12), transparent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.8rem;
+            color: #fef08a;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.8);
+        }
+
+        /* Fantasy RPG Action Buttons */
+        .rpg-btn-group {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+            justify-content: center;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .rpg-btn {
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+            border: 2px solid #93c5fd;
+            border-radius: 20px;
+            padding: 8px 18px;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 0.95rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), 0 0 12px rgba(59, 130, 246, 0.4);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+        }
+
+        .rpg-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 18px rgba(147, 197, 253, 0.6);
+        }
+
+        .rpg-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        .rpg-btn-start {
+            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+            border-color: #86efac;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), 0 0 12px rgba(34, 197, 94, 0.4);
+        }
+
+        .rpg-btn-pause {
+            background: linear-gradient(180deg, #eab308 0%, #a16207 100%);
+            border-color: #fef08a;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), 0 0 12px rgba(234, 179, 8, 0.4);
+        }
+
+        .rpg-btn-restart {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            border-color: #fca5a5;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), 0 0 12px rgba(239, 68, 68, 0.4);
+        }
+
+        .rpg-btn-rules {
+            background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+            border-color: #e9d5ff;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), 0 0 12px rgba(168, 85, 247, 0.4);
+        }
+
+        /* RPG Modal Popup Windows */
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(3, 7, 18, 0.88);
+            backdrop-filter: blur(12px);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 3px solid #eab308;
+            border-radius: 24px;
+            padding: 28px;
+            width: 92%;
+            max-width: 480px;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(234, 179, 8, 0.35), inset 0 0 20px rgba(234, 179, 8, 0.15);
+            transform: scale(0.88);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: scale(1);
+        }
+
+        .modal-title {
+            font-size: 1.8rem;
+            font-weight: 900;
+            background: linear-gradient(45deg, #fef08a, #eab308);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+            text-shadow: 0 2px 10px rgba(234, 179, 8, 0.4);
+        }
+
+        .modal-sub {
+            font-size: 1.1rem;
+            color: #a5f3fc;
+            font-weight: 700;
+            margin-bottom: 14px;
+        }
+
+        .modal-body {
+            font-size: 0.95rem;
+            color: #cbd5e1;
+            line-height: 1.6;
+            margin-bottom: 22px;
+            text-align: left;
+        }
+
+        .modal-action-btn {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #fde047;
+            border-radius: 14px;
+            font-size: 1.1rem;
+            font-weight: 900;
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            color: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(245, 158, 11, 0.5);
+            transition: transform 0.15s ease;
+        }
+
+        .modal-action-btn:active {
+            transform: scale(0.97);
+        }
+
+        @media (max-width: 768px) {
+            .top-dashboard {
+                grid-template-columns: 1fr;
+                gap: 6px;
+            }
+            .hud-card {
+                padding: 6px 10px;
+            }
+            .rpg-btn {
+                padding: 6px 12px;
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Game Main Rendering Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Mobile Screen Split Touch Region Guidance -->
+    <div class="touch-zones-hint" id="touchHint">
+        <div class="touch-left">◄ 左側：咚 (紅色)</div>
+        <div class="touch-right">右側：鏘 (黃色) ►</div>
+    </div>
+
+    <!-- UI Overlay Layer -->
+    <div class="ui-layer">
+        <!-- Top HUD Dashboard -->
+        <div class="top-dashboard">
+            <!-- Left: Level & World Info -->
+            <div class="hud-card">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider" id="hudLevelNum">LEVEL 1</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold" id="hudSpeedMultiplier">1.0x SPEED</span>
+                </div>
+                <div class="text-base font-black text-amber-300 truncate" id="hudLevelName">精靈森林王國</div>
+            </div>
+
+            <!-- Center: Grid Counters for Red & Yellow Stage Goals -->
+            <div class="hud-card flex flex-col gap-1.5">
+                <!-- Red Stage Grid Indicator (Target: 50) -->
+                <div>
+                    <div class="flex justify-between text-xs font-bold mb-0.5">
+                        <span class="text-red-400">🔴 第一階段：紅色格數 (咚)</span>
+                        <span class="text-red-300" id="hudRedText">0 / 50</span>
+                    </div>
+                    <div class="grid-container" id="redGridContainer"></div>
+                </div>
+                <!-- Yellow Stage Grid Indicator (Target: 25) -->
+                <div>
+                    <div class="flex justify-between text-xs font-bold mb-0.5">
+                        <span class="text-yellow-400">🟡 第二階段：黃色格數 (鏘)</span>
+                        <span class="text-yellow-300" id="hudYellowText">0 / 25</span>
+                    </div>
+                    <div class="grid-container" id="yellowGridContainer"></div>
+                </div>
+            </div>
+
+            <!-- Right: Score, Goal Score & Combo -->
+            <div class="hud-card text-right">
+                <div class="text-xs text-slate-400 font-bold">第三階段目標: <span class="text-amber-300 font-black">30000</span></div>
+                <div class="text-xl font-black text-emerald-400 font-mono tracking-wider" id="hudCurrentScore">00000 / 30000</div>
+                <div class="text-xs text-purple-300 font-extrabold flex justify-between items-center mt-0.5">
+                    <span class="text-slate-400">COMBO</span>
+                    <span id="hudCombo" class="text-amber-300 text-sm font-black">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom RPG Action Control Bar -->
+        <div class="rpg-btn-group">
+            <button class="rpg-btn rpg-btn-start" id="btnStart">⚔️ 開始冒險</button>
+            <button class="rpg-btn rpg-btn-pause" id="btnPause">⏸️ 暫停探索</button>
+            <button class="rpg-btn rpg-btn-restart" id="btnRestart">🔄 重新探索</button>
+            <button class="rpg-btn rpg-btn-rules" id="btnRules">📜 冒險規則</button>
+        </div>
+    </div>
+
+    <!-- RPG Dialog / Level Clear Modal Overlay -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-card">
+            <div class="modal-title" id="modalTitle">LEVEL CLEAR</div>
+            <div class="modal-sub" id="modalSub">精靈森林王國 通關！</div>
+            <div class="modal-body" id="modalBody">恭喜！你成功收集了足夠的音樂能量！</div>
+            <button class="modal-action-btn" id="modalBtn">前往下一個國度</button>
+        </div>
+    </div>
+
+    <!-- Adventure Rules Modal Overlay -->
+    <div class="modal-overlay" id="rulesModalOverlay">
+        <div class="modal-card">
+            <div class="modal-title">📜 冒險規則說明</div>
+            <div class="modal-sub">《太鼓咚咚鏘：奇幻冒險節奏之旅》</div>
+            <div class="modal-body space-y-2 text-xs sm:text-sm">
+                <p>1. <b>過關三階段：</b>每一關需依序完成「紅色 50 格」→「黃色 25 格」→「累積分數達 30000 分」。</p>
+                <p>2. <b>太鼓敲擊：</b><br>
+                   - 🔴 <b>紅色音符 (咚)：</b>點擊螢幕左側 / 鍵盤 <kbd class="px-1 bg-slate-700 rounded text-amber-300">F</kbd>, <kbd class="px-1 bg-slate-700 rounded text-amber-300">J</kbd>, <kbd class="px-1 bg-slate-700 rounded text-amber-300">←</kbd><br>
+                   - 🟡 <b>黃色音符 (鏘)：</b>點擊螢幕右側 / 鍵盤 <kbd class="px-1 bg-slate-700 rounded text-amber-300">D</kbd>, <kbd class="px-1 bg-slate-700 rounded text-amber-300">K</kbd>, <kbd class="px-1 bg-slate-700 rounded text-amber-300">→</kbd>
+                </p>
+                <p>3. <b>Combo 與速度加成：</b><br>
+                   - Combo 10：速度 +5%<br>
+                   - Combo 30：速度 +10%<br>
+                   - Combo 50：速度 +20%<br>
+                   - Miss 判定：Combo 歸零，速度降低 10%，顯示「再試一次！」。
+                </p>
+                <p>4. <b>世界地圖：</b>共有 20 個奇幻國度等待你探索與解鎖！</p>
+            </div>
+            <button class="modal-action-btn" id="closeRulesBtn">理解！展開冒險</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * SoundEngine: Pure Web Audio API Synthesizer (No external sound files required)
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContextClass();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Red Drum (咚 - Deep Taiko Resonant Drum)
+            playDon() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(35, now + 0.14);
+
+                gain.gain.setValueAtTime(0.95, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+
+            // Yellow Drum (鏘 - Metallic Rim / Cymbal Hit)
+            playKatsu() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.1);
+
+                gain.gain.setValueAtTime(0.75, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            // Excellent Hit ("良！" Chime)
+            playPerfect() {
+                this.init();
+                const now = this.ctx.currentTime;
+                [987.77, 1318.51].forEach((freq) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                });
+            }
+
+            // Good Hit ("可！" Tone)
+            playGood() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(659.25, now);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            // Miss Buzz
+            playMiss() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.18);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            // Level Clear Fanfare
+            playClear() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.35, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.4);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.4);
+                });
+            }
+        }
+
+        /**
+         * LEVEL 1 ~ 20 Fantasy Realms Data Configuration
+         */
+        const LEVEL_DATA = [
+            { level: 1, name: "精靈森林王國", speed: 1.0, bgGrad: ["#022c22", "#064e3b", "#022c22"], pColor: "#34d399", theme: "forest" },
+            { level: 2, name: "櫻花魔法村", speed: 1.1, bgGrad: ["#4c0519", "#831843", "#500724"], pColor: "#f472b6", theme: "sakura" },
+            { level: 3, name: "水晶湖泊國", speed: 1.2, bgGrad: ["#083344", "#155e75", "#062835"], pColor: "#38bdf8", theme: "lake" },
+            { level: 4, name: "火焰山谷國", speed: 1.3, bgGrad: ["#450a0a", "#7f1d1d", "#3f0707"], pColor: "#fb923c", theme: "fire" },
+            { level: 5, name: "冰雪女王領地", speed: 1.4, bgGrad: ["#0f172a", "#1e293b", "#0284c7"], pColor: "#bae6fd", theme: "ice" },
+            { level: 6, name: "沙漠黃金帝國", speed: 1.5, bgGrad: ["#451a03", "#78350f", "#331302"], pColor: "#fbbf24", theme: "desert" },
+            { level: 7, name: "天空浮島王國", speed: 1.6, bgGrad: ["#0c4a6e", "#0369a1", "#073651"], pColor: "#e0f2fe", theme: "sky" },
+            { level: 8, name: "海洋人魚王國", speed: 1.7, bgGrad: ["#030712", "#0b2545", "#061a30"], pColor: "#38bdf8", theme: "ocean" },
+            { level: 9, name: "巨龍山脈", speed: 1.8, bgGrad: ["#3f2305", "#633107", "#291602"], pColor: "#f97316", theme: "dragon_mtn" },
+            { level: 10, name: "天空魔法帝國", speed: 2.0, bgGrad: ["#1e1b4b", "#312e81", "#121033"], pColor: "#c084fc", theme: "magic_emp" },
+            { level: 11, name: "機械蒸汽城市", speed: 2.2, bgGrad: ["#1c1917", "#292524", "#12100e"], pColor: "#d97706", theme: "steam" },
+            { level: 12, name: "暗影森林", speed: 2.4, bgGrad: ["#0f172a", "#1e1b4b", "#020617"], pColor: "#818cf8", theme: "shadow" },
+            { level: 13, name: "月光精靈國", speed: 2.6, bgGrad: ["#172554", "#1e3a8a", "#0f172a"], pColor: "#93c5fd", theme: "moon" },
+            { level: 14, name: "古文明遺跡", speed: 2.8, bgGrad: ["#292524", "#44403c", "#1c1917"], pColor: "#fde047", theme: "ruins" },
+            { level: 15, name: "星辰宇宙王國", speed: 3.0, bgGrad: ["#020617", "#0f172a", "#02040a"], pColor: "#e0e7ff", theme: "cosmos" },
+            { level: 16, name: "時間神殿", speed: 3.2, bgGrad: ["#1e293b", "#334155", "#0f172a"], pColor: "#fef08a", theme: "time" },
+            { level: 17, name: "幻夢魔法世界", speed: 3.5, bgGrad: ["#581c87", "#7e22ce", "#3b0764"], pColor: "#f472b6", theme: "dream" },
+            { level: 18, name: "遠古神獸領域", speed: 3.8, bgGrad: ["#450a0a", "#881337", "#280404"], pColor: "#f97316", theme: "beast" },
+            { level: 19, name: "節奏勇者聖城", speed: 4.0, bgGrad: ["#1e293b", "#1e3a8a", "#0f172a"], pColor: "#60a5fa", theme: "hero" },
+            { level: 20, name: "神龍節奏聖域", speed: 4.5, bgGrad: ["#020617", "#18181b", "#000000"], pColor: "#fef08a", theme: "dragon_sanctuary" }
+        ];
+
+        /**
+         * Main Taiko Rhythm RPG Game Engine
+         */
+        class TaikoRhythmGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.sound = new SoundEngine();
+
+                // Game Progression
+                this.currentLevelIdx = 0;
+                this.gameState = 'IDLE'; // IDLE, PLAYING, PAUSED, LEVEL_CLEAR, FINAL_CLEAR
+
+                // Stage Progress Goals Requirements
+                this.reqRed = 50;
+                this.reqYellow = 25;
+                this.targetScore = 30000;
+
+                // Current Stage Counters
+                this.redHitCount = 0;
+                this.yellowHitCount = 0;
+                this.score = 0;
+                this.combo = 0;
+
+                // Speed calculation variables
+                this.baseSpeedMultiplier = 1.0;
+                this.currentSpeed = 1.0;
+
+                // Target Drum Parameters
+                this.drumX = 150;
+                this.drumY = 0;
+                this.drumRadius = 46;
+
+                // Entities
+                this.notes = [];
+                this.particles = [];
+                this.judgments = [];
+                this.bgParticles = [];
+
+                // Spawner state
+                this.lastSpawnTime = 0;
+
+                // Screen shake offset
+                this.screenShake = 0;
+
+                this.initUI();
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+                this.bindInputs();
+
+                // Build initial Grid DOM indicators
+                this.buildGridDOM();
+
+                // Game loop
+                requestAnimationFrame((ts) => this.gameLoop(ts));
+            }
+
+            resizeCanvas() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                this.drumY = this.canvas.height * 0.5;
+                this.drumX = Math.max(120, this.canvas.width * 0.16);
+                this.initBgParticles();
+            }
+
+            buildGridDOM() {
+                const redContainer = document.getElementById('redGridContainer');
+                const yellowContainer = document.getElementById('yellowGridContainer');
+                
+                redContainer.innerHTML = '';
+                yellowContainer.innerHTML = '';
+
+                // Generate 50 red blocks
+                for (let i = 0; i < this.reqRed; i++) {
+                    const block = document.createElement('div');
+                    block.className = 'grid-block';
+                    block.id = `redBlock_${i}`;
+                    redContainer.appendChild(block);
+                }
+
+                // Generate 25 yellow blocks
+                for (let i = 0; i < this.reqYellow; i++) {
+                    const block = document.createElement('div');
+                    block.className = 'grid-block';
+                    block.id = `yellowBlock_${i}`;
+                    yellowContainer.appendChild(block);
+                }
+            }
+
+            initBgParticles() {
+                this.bgParticles = [];
+                const currentData = LEVEL_DATA[this.currentLevelIdx];
+                for (let i = 0; i < 70; i++) {
+                    this.bgParticles.push({
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        size: Math.random() * 4 + 1.5,
+                        speedX: (Math.random() - 0.5) * 1.5,
+                        speedY: -Math.random() * 1.6 - 0.4,
+                        alpha: Math.random() * 0.7 + 0.3,
+                        angle: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            initUI() {
+                document.getElementById('btnStart').addEventListener('click', () => this.startGame());
+                document.getElementById('btnPause').addEventListener('click', () => this.togglePause());
+                document.getElementById('btnRestart').addEventListener('click', () => this.restartLevel());
+                document.getElementById('btnRules').addEventListener('click', () => this.toggleRulesModal(true));
+                document.getElementById('closeRulesBtn').addEventListener('click', () => this.toggleRulesModal(false));
+                document.getElementById('modalBtn').addEventListener('click', () => this.handleModalAction());
+            }
+
+            toggleRulesModal(show) {
+                const modal = document.getElementById('rulesModalOverlay');
+                if (show) modal.classList.add('active');
+                else modal.classList.remove('active');
+            }
+
+            bindInputs() {
+                // Mobile Screen Split Touch Handling
+                window.addEventListener('touchstart', (e) => {
+                    if (this.gameState !== 'PLAYING') return;
+                    e.preventDefault();
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        const touch = e.changedTouches[i];
+                        if (touch.clientX < window.innerWidth / 2) {
+                            this.handleHit(0); // Left = Red 咚
+                        } else {
+                            this.handleHit(1); // Right = Yellow 鏘
+                        }
+                    }
+                }, { passive: false });
+
+                // Desktop Keyboard Handling
+                window.addEventListener('keydown', (e) => {
+                    if (this.gameState !== 'PLAYING') return;
+                    const k = e.key.toLowerCase();
+                    if (k === 'f' || k === 'j' || e.key === 'ArrowLeft') {
+                        this.handleHit(0); // Red
+                    } else if (k === 'd' || k === 'k' || e.key === 'ArrowRight') {
+                        this.handleHit(1); // Yellow
+                    }
+                });
+            }
+
+            startGame() {
+                this.gameState = 'PLAYING';
+                document.getElementById('btnPause').textContent = '⏸️ 暫停探索';
+                this.sound.init();
+                this.updateHUD();
+                document.getElementById('touchHint').style.opacity = '0.08';
+            }
+
+            togglePause() {
+                if (this.gameState === 'PLAYING') {
+                    this.gameState = 'PAUSED';
+                    document.getElementById('btnPause').textContent = '▶️ 繼續冒險';
+                } else if (this.gameState === 'PAUSED') {
+                    this.gameState = 'PLAYING';
+                    document.getElementById('btnPause').textContent = '⏸️ 暫停探索';
+                }
+            }
+
+            restartLevel() {
+                this.resetStats();
+                this.gameState = 'PLAYING';
+                document.getElementById('btnPause').textContent = '⏸️ 暫停探索';
+                this.updateHUD();
+                document.getElementById('modalOverlay').classList.remove('active');
+            }
+
+            resetStats() {
+                this.redHitCount = 0;
+                this.yellowHitCount = 0;
+                this.score = 0;
+                this.combo = 0;
+                this.notes = [];
+
+                const lvlConfig = LEVEL_DATA[this.currentLevelIdx];
+                this.baseSpeedMultiplier = lvlConfig.speed;
+                this.currentSpeed = lvlConfig.speed;
+
+                // Reset DOM Grids
+                for (let i = 0; i < this.reqRed; i++) {
+                    const block = document.getElementById(`redBlock_${i}`);
+                    if (block) block.className = 'grid-block';
+                }
+                for (let i = 0; i < this.reqYellow; i++) {
+                    const block = document.getElementById(`yellowBlock_${i}`);
+                    if (block) block.className = 'grid-block';
+                }
+            }
+
+            spawnNote(timestamp) {
+                // Priority spawn based on current uncompleted stage goals
+                let noteType = 0; // 0 = Red, 1 = Yellow
+                if (this.redHitCount < this.reqRed && this.yellowHitCount < this.reqYellow) {
+                    noteType = Math.random() < 0.65 ? 0 : 1;
+                } else if (this.redHitCount < this.reqRed) {
+                    noteType = 0;
+                } else if (this.yellowHitCount < this.reqYellow) {
+                    noteType = 1;
+                } else {
+                    noteType = Math.random() < 0.5 ? 0 : 1;
+                }
+
+                // Dynamic speed bonus based on Combo
+                let comboSpeedBonus = 1.0;
+                if (this.combo >= 50) comboSpeedBonus = 1.20;
+                else if (this.combo >= 30) comboSpeedBonus = 1.10;
+                else if (this.combo >= 10) comboSpeedBonus = 1.05;
+
+                const effectiveSpeed = this.currentSpeed * comboSpeedBonus * 5.4;
+
+                this.notes.push({
+                    x: this.canvas.width + 45,
+                    y: this.drumY,
+                    type: noteType,
+                    speed: effectiveSpeed,
+                    radius: 28,
+                    hit: false
+                });
+
+                // Spawn frequency adapts to speed
+                this.lastSpawnTime = timestamp;
+            }
+
+            handleHit(type) {
+                if (type === 0) this.sound.playDon();
+                else this.sound.playKatsu();
+
+                this.createDrumRipple(type);
+
+                let closestNote = null;
+                let minDist = Infinity;
+
+                for (let note of this.notes) {
+                    if (note.hit) continue;
+                    const dist = Math.abs(note.x - this.drumX);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closestNote = note;
+                    }
+                }
+
+                if (closestNote && minDist < 95) {
+                    if (closestNote.type === type) {
+                        if (minDist < 26) {
+                            this.applyJudgment('良！', closestNote, 300);
+                        } else if (minDist < 60) {
+                            this.applyJudgment('可！', closestNote, 150);
+                        } else {
+                            this.applyJudgment('Miss！', closestNote, 0);
+                        }
+                    } else {
+                        this.applyJudgment('Miss！', closestNote, 0);
+                    }
+                    closestNote.hit = true;
+                }
+            }
+
+            applyJudgment(result, note, baseScore) {
+                if (result === '良！' || result === '可！') {
+                    this.combo++;
+                    if (result === '良！') {
+                        this.sound.playPerfect();
+                        this.screenShake = 10;
+                        this.addJudgmentText('良！', '#fef08a', '#eab308');
+                        this.createHitSparks(note.x, note.y, '#fef08a');
+                    } else {
+                        this.sound.playGood();
+                        this.screenShake = 5;
+                        this.addJudgmentText('可！', '#93c5fd', '#3b82f6');
+                        this.createHitSparks(note.x, note.y, '#60a5fa');
+                    }
+
+                    // Score calculation
+                    this.score += baseScore + Math.floor(this.combo * 15);
+
+                    // Stage Progress Grid Updates
+                    if (note.type === 0) { // Red
+                        if (this.redHitCount < this.reqRed) {
+                            const block = document.getElementById(`redBlock_${this.redHitCount}`);
+                            if (block) block.classList.add('active-red');
+                            this.redHitCount++;
+                        }
+                    } else { // Yellow
+                        if (this.yellowHitCount < this.reqYellow) {
+                            const block = document.getElementById(`yellowBlock_${this.yellowHitCount}`);
+                            if (block) block.classList.add('active-yellow');
+                            this.yellowHitCount++;
+                        }
+                    }
+
+                    this.checkLevelCompletion();
+                } else {
+                    // Miss Penalty
+                    this.combo = 0;
+                    this.sound.playMiss();
+                    
+                    // Reduce speed by 10% on miss
+                    this.currentSpeed = Math.max(this.baseSpeedMultiplier * 0.8, this.currentSpeed * 0.9);
+
+                    this.addJudgmentText('Miss！', '#94a3b8', '#64748b');
+                    this.addEncouragingText('再試一次！');
+                    this.createShatterParticles(note.x, note.y);
+                }
+
+                this.updateHUD();
+            }
+
+            checkLevelCompletion() {
+                // Rule Check:
+                // Stage 1: Red 50/50
+                // Stage 2: Yellow 25/25
+                // Stage 3: Score >= 30,000
+                if (this.redHitCount >= this.reqRed &&
+                    this.yellowHitCount >= this.reqYellow &&
+                    this.score >= this.targetScore) {
+
+                    if (this.currentLevelIdx === LEVEL_DATA.length - 1) {
+                        this.triggerFinalVictory();
+                    } else {
+                        this.triggerLevelClear();
+                    }
+                }
+            }
+
+            triggerLevelClear() {
+                this.gameState = 'LEVEL_CLEAR';
+                this.sound.playClear();
+
+                const currentLvl = LEVEL_DATA[this.currentLevelIdx];
+                const nextLvl = LEVEL_DATA[this.currentLevelIdx + 1];
+
+                document.getElementById('modalTitle').textContent = "✨ LEVEL CLEAR ✨";
+                document.getElementById('modalSub').textContent = `恭喜解鎖：${nextLvl.name}！`;
+                document.getElementById('modalBody').innerHTML = `
+                    <p class="font-bold text-amber-300 mb-2">成功通過【${currentLvl.name}】！</p>
+                    <p class="text-sm">🔴 紅色音符格數：50/50 研習完成！</p>
+                    <p class="text-sm">🟡 黃色音符格數：25/25 研習完成！</p>
+                    <p class="text-sm mb-3">⭐ 累積分數：${this.score} 分！</p>
+                    <p class="text-xs text-cyan-300">下一站國家：${nextLvl.name}（速度：${nextLvl.speed.toFixed(1)}x）</p>
+                `;
+                document.getElementById('modalBtn').textContent = `前進 ${nextLvl.name}`;
+                document.getElementById('modalOverlay').classList.add('active');
+            }
+
+            triggerFinalVictory() {
+                this.gameState = 'FINAL_CLEAR';
+                this.sound.playClear();
+
+                document.getElementById('modalTitle').textContent = "👑 傳說節奏大師 👑";
+                document.getElementById('modalSub').textContent = "《太鼓咚咚鏘：奇幻冒險節奏之旅》完全通關！";
+                document.getElementById('modalBody').innerHTML = `
+                    <p class="font-bold text-amber-300 mb-2">太令人不朽了！你征服了全 20 個奇幻國度！</p>
+                    <p class="text-sm">你成功精通了神龍節奏聖域的終極試煉！</p>
+                    <p class="text-sm font-black text-emerald-400 mt-2">最終冒險總得分：${this.score} 分</p>
+                `;
+                document.getElementById('modalBtn').textContent = "重啟傳說奇幻之旅";
+                document.getElementById('modalOverlay').classList.add('active');
+            }
+
+            handleModalAction() {
+                document.getElementById('modalOverlay').classList.remove('active');
+                if (this.gameState === 'FINAL_CLEAR') {
+                    this.currentLevelIdx = 0;
+                    this.buildGridDOM();
+                    this.restartLevel();
+                } else {
+                    this.currentLevelIdx++;
+                    this.buildGridDOM();
+                    this.resetStats();
+                    this.initBgParticles();
+                    this.gameState = 'PLAYING';
+                    document.getElementById('btnPause').textContent = '⏸️ 暫停探索';
+                    this.updateHUD();
+                }
+            }
+
+            updateHUD() {
+                const lvl = LEVEL_DATA[this.currentLevelIdx];
+                document.getElementById('hudLevelNum').textContent = `LEVEL ${lvl.level}`;
+                document.getElementById('hudLevelName').textContent = lvl.name;
+
+                // Speed factor calculation display
+                let comboBonus = 0;
+                if (this.combo >= 50) comboBonus = 20;
+                else if (this.combo >= 30) comboBonus = 10;
+                else if (this.combo >= 10) comboBonus = 5;
+
+                const speedDisplay = (this.currentSpeed * (1 + comboBonus / 100)).toFixed(2);
+                document.getElementById('hudSpeedMultiplier').textContent = `${speedDisplay}x SPEED`;
+
+                document.getElementById('hudRedText').textContent = `${this.redHitCount} / ${this.reqRed}`;
+                document.getElementById('hudYellowText').textContent = `${this.yellowHitCount} / ${this.reqYellow}`;
+
+                const formattedScore = String(this.score).padStart(5, '0');
+                document.getElementById('hudCurrentScore').textContent = `${formattedScore} / ${this.targetScore}`;
+                document.getElementById('hudCombo').textContent = this.combo;
+            }
+
+            createHitSparks(x, y, color) {
+                for (let i = 0; i < 22; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 8 + 2;
+                    this.particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        radius: Math.random() * 5 + 2,
+                        color: color,
+                        alpha: 1,
+                        decay: Math.random() * 0.04 + 0.02
+                    });
+                }
+            }
+
+            createShatterParticles(x, y) {
+                for (let i = 0; i < 15; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 4 + 1;
+                    this.particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        radius: Math.random() * 4 + 2,
+                        color: '#64748b',
+                        alpha: 0.9,
+                        decay: 0.03
+                    });
+                }
+            }
+
+            createDrumRipple(type) {
+                this.particles.push({
+                    type: 'ripple',
+                    x: this.drumX,
+                    y: this.drumY,
+                    radius: this.drumRadius,
+                    maxRadius: this.drumRadius + 45,
+                    color: type === 0 ? '#ef4444' : '#eab308',
+                    alpha: 0.9
+                });
+            }
+
+            addJudgmentText(text, color, shadowColor) {
+                this.judgments.push({
+                    text: text,
+                    x: this.drumX,
+                    y: this.drumY - 65,
+                    color: color,
+                    shadowColor: shadowColor,
+                    alpha: 1.0,
+                    scale: 1.6
+                });
+            }
+
+            addEncouragingText(text) {
+                this.judgments.push({
+                    text: text,
+                    x: this.drumX,
+                    y: this.drumY + 70,
+                    color: '#fca5a5',
+                    shadowColor: '#ef4444',
+                    alpha: 1.0,
+                    scale: 1.1
+                });
+            }
+
+            gameLoop(timestamp) {
+                this.update(timestamp);
+                this.render();
+                requestAnimationFrame((ts) => this.gameLoop(ts));
+            }
+
+            update(timestamp) {
+                if (this.gameState === 'PLAYING') {
+                    // Spawn logic based on interval
+                    const interval = Math.max(280, 1050 / this.currentSpeed);
+                    if (timestamp - this.lastSpawnTime > interval) {
+                        this.spawnNote(timestamp);
+                    }
+
+                    // Update Notes
+                    for (let i = this.notes.length - 1; i >= 0; i--) {
+                        const note = this.notes[i];
+                        note.x -= note.speed;
+
+                        // Miss check if note travels past drum
+                        if (!note.hit && note.x < this.drumX - 65) {
+                            note.hit = true;
+                            this.combo = 0;
+                            this.sound.playMiss();
+                            this.currentSpeed = Math.max(this.baseSpeedMultiplier * 0.8, this.currentSpeed * 0.9);
+                            this.addJudgmentText('Miss！', '#94a3b8', '#64748b');
+                            this.addEncouragingText('再試一次！');
+                            this.updateHUD();
+                        }
+
+                        if (note.x < -60) {
+                            this.notes.splice(i, 1);
+                        }
+                    }
+                }
+
+                // Shake decay
+                if (this.screenShake > 0) this.screenShake *= 0.85;
+
+                // Particles
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    if (p.type === 'ripple') {
+                        p.radius += 3.5;
+                        p.alpha -= 0.045;
+                        if (p.alpha <= 0) this.particles.splice(i, 1);
+                    } else {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.alpha -= p.decay;
+                        if (p.alpha <= 0) this.particles.splice(i, 1);
+                    }
+                }
+
+                // Judgments
+                for (let i = this.judgments.length - 1; i >= 0; i--) {
+                    const j = this.judgments[i];
+                    j.y -= 1.1;
+                    j.alpha -= 0.025;
+                    j.scale = Math.max(1.0, j.scale - 0.02);
+                    if (j.alpha <= 0) this.judgments.splice(i, 1);
+                }
+
+                // Ambient Background Particles
+                this.bgParticles.forEach(p => {
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    if (p.y < 0) p.y = this.canvas.height;
+                    if (p.x < 0) p.x = this.canvas.width;
+                    if (p.x > this.canvas.width) p.x = 0;
+                });
+            }
+
+            render() {
+                const lvl = LEVEL_DATA[this.currentLevelIdx];
+
+                this.ctx.save();
+
+                // Apply Screen Shake
+                if (this.screenShake > 0.5) {
+                    const shakeX = (Math.random() - 0.5) * this.screenShake;
+                    const shakeY = (Math.random() - 0.5) * this.screenShake;
+                    this.ctx.translate(shakeX, shakeY);
+                }
+
+                // 1. Render Dynamic Realm Gradient Background
+                const bgGrad = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
+                bgGrad.addColorStop(0, lvl.bgGrad[0]);
+                bgGrad.addColorStop(0.5, lvl.bgGrad[1]);
+                bgGrad.addColorStop(1, lvl.bgGrad[2]);
+                this.ctx.fillStyle = bgGrad;
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+                // 2. Render Theme Specific Stylized Background Silhouettes / Artwork
+                this.renderLevelArt(lvl.theme);
+
+                // 3. Render Ambient Particles
+                this.bgParticles.forEach(p => {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = p.alpha;
+                    this.ctx.fillStyle = lvl.pColor;
+                    this.ctx.beginPath();
+                    this.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    this.ctx.fill();
+                    this.ctx.restore();
+                });
+
+                // 4. Render Rhythm Track Beam Lane
+                const laneH = 110;
+                const laneGrad = this.ctx.createLinearGradient(0, this.drumY - laneH/2, 0, this.drumY + laneH/2);
+                laneGrad.addColorStop(0, 'rgba(255, 255, 255, 0.02)');
+                laneGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+                laneGrad.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
+                this.ctx.fillStyle = laneGrad;
+                this.ctx.fillRect(0, this.drumY - laneH/2, this.canvas.width, laneH);
+
+                // Lane Border Lines
+                this.ctx.strokeStyle = 'rgba(234, 179, 8, 0.4)';
+                this.ctx.lineWidth = 2;
+                this.ctx.beginPath();
+                this.ctx.moveTo(0, this.drumY - laneH/2);
+                this.ctx.lineTo(this.canvas.width, this.drumY - laneH/2);
+                this.ctx.moveTo(0, this.drumY + laneH/2);
+                this.ctx.lineTo(this.canvas.width, this.drumY + laneH/2);
+                this.ctx.stroke();
+
+                // 5. Render Target Taiko Drum Zone
+                this.ctx.save();
+                this.ctx.shadowBlur = 22;
+                this.ctx.shadowColor = '#eab308';
+
+                // Outer Glowing Target Ring
+                this.ctx.beginPath();
+                this.ctx.arc(this.drumX, this.drumY, this.drumRadius + 8, 0, Math.PI * 2);
+                this.ctx.strokeStyle = '#eab308';
+                this.ctx.lineWidth = 5;
+                this.ctx.stroke();
+
+                // Inner Drum Base
+                this.ctx.beginPath();
+                this.ctx.arc(this.drumX, this.drumY, this.drumRadius, 0, Math.PI * 2);
+                this.ctx.fillStyle = '#0f172a';
+                this.ctx.fill();
+                this.ctx.strokeStyle = '#ffffff';
+                this.ctx.lineWidth = 3;
+                this.ctx.stroke();
+                this.ctx.restore();
+
+                // 6. Render Moving Notes (Red 咚 / Yellow 鏘)
+                this.notes.forEach(note => {
+                    if (note.hit) return;
+                    this.ctx.save();
+                    this.ctx.shadowBlur = 16;
+
+                    if (note.type === 0) { // Red 咚
+                        this.ctx.shadowColor = '#ef4444';
+                        this.ctx.fillStyle = '#ef4444';
+                    } else { // Yellow 鏘
+                        this.ctx.shadowColor = '#eab308';
+                        this.ctx.fillStyle = '#eab308';
+                    }
+
+                    this.ctx.beginPath();
+                    this.ctx.arc(note.x, note.y, note.radius, 0, Math.PI * 2);
+                    this.ctx.fill();
+
+                    // White Rim Border
+                    this.ctx.strokeStyle = '#ffffff';
+                    this.ctx.lineWidth = 3.5;
+                    this.ctx.stroke();
+
+                    // Inner Symbol
+                    this.ctx.fillStyle = '#ffffff';
+                    this.ctx.font = '900 16px system-ui';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillText(note.type === 0 ? '咚' : '鏘', note.x, note.y);
+
+                    this.ctx.restore();
+                });
+
+                // 7. Render Particles & Ripples
+                this.particles.forEach(p => {
+                    this.ctx.save();
+                    if (p.type === 'ripple') {
+                        this.ctx.beginPath();
+                        this.ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                        this.ctx.strokeStyle = p.color;
+                        this.ctx.globalAlpha = p.alpha;
+                        this.ctx.lineWidth = 4;
+                        this.ctx.stroke();
+                    } else {
+                        this.ctx.globalAlpha = p.alpha;
+                        this.ctx.fillStyle = p.color;
+                        this.ctx.beginPath();
+                        this.ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    }
+                    this.ctx.restore();
+                });
+
+                // 8. Render Hit Judgment Text
+                this.judgments.forEach(j => {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = j.alpha;
+                    this.ctx.font = `900 ${24 * j.scale}px system-ui`;
+                    this.ctx.fillStyle = j.color;
+                    this.ctx.textAlign = 'center';
+                    this.ctx.shadowBlur = 12;
+                    this.ctx.shadowColor = j.shadowColor;
+                    this.ctx.fillText(j.text, j.x, j.y);
+                    this.ctx.restore();
+                });
+
+                this.ctx.restore();
+            }
+
+            renderLevelArt(theme) {
+                this.ctx.save();
+                this.ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+
+                // Draw procedural fantasy silhouettes based on level theme
+                if (theme === 'forest' || theme === 'shadow') {
+                    // Tree Silhouettes
+                    for (let i = 0; i < w; i += 120) {
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(i, h);
+                        this.ctx.lineTo(i + 40, h - 180);
+                        this.ctx.lineTo(i + 80, h);
+                        this.ctx.fill();
+                    }
+                } else if (theme === 'sakura' || theme === 'dream') {
+                    // Sakura Petal Arches
+                    this.ctx.beginPath();
+                    this.ctx.arc(w * 0.8, h * 0.3, 140, 0, Math.PI * 2);
+                    this.ctx.fill();
+                } else if (theme === 'desert' || theme === 'ruins') {
+                    // Pyramid Silhouettes
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(w * 0.6, h);
+                    this.ctx.lineTo(w * 0.75, h - 220);
+                    this.ctx.lineTo(w * 0.9, h);
+                    this.ctx.fill();
+                } else if (theme === 'sky' || theme === 'magic_emp') {
+                    // Floating Island Platforms
+                    this.ctx.beginPath();
+                    this.ctx.ellipse(w * 0.7, h * 0.25, 120, 30, 0, 0, Math.PI * 2);
+                    this.ctx.fill();
+                } else if (theme === 'cosmos' || theme === 'dragon_sanctuary') {
+                    // Celestial Rings & Shrine Pillar Light
+                    this.ctx.beginPath();
+                    this.ctx.arc(w * 0.5, h * 0.5, 260, 0, Math.PI * 2);
+                    this.ctx.strokeStyle = 'rgba(234, 179, 8, 0.08)';
+                    this.ctx.lineWidth = 8;
+                    this.ctx.stroke();
+                }
+                this.ctx.restore();
+            }
+        }
+
+        // Initialize Game Application Instance
+        window.addEventListener('DOMContentLoaded', () => {
+            window.gameInstance = new TaikoRhythmGame();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台北美食探索地圖 | Taipei Food Map</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 PapaParse 用於穩定解析 CSV (處理引號與換行) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC & Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        ocean: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 (藍色漸層設計) -->
+    <header class="bg-gradient-to-r from-ocean-800 via-ocean-700 to-blue-600 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- 標題區 -->
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm">
+                        <i data-lucide="utensils" class="w-7 h-7 text-ocean-100"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-wide flex items-center gap-2">
+                            台北美食探索地圖
+                            <span class="text-xs font-medium bg-ocean-500/50 border border-ocean-300/30 px-2.5 py-0.5 rounded-full text-ocean-50">Taipei Gourmet</span>
+                        </h1>
+                        <p class="text-xs sm:text-sm text-ocean-100 mt-0.5">精選台北巷弄美味，一鍵導航探索</p>
+                    </div>
+                </div>
+
+                <!-- 搜尋框與資料狀態 -->
+                <div class="flex items-center gap-3">
+                    <div class="relative flex-1 md:w-64">
+                        <input type="text" id="searchInput" placeholder="搜尋店名、地址或關鍵字..." 
+                            class="w-full pl-10 pr-4 py-2 rounded-xl bg-white/15 border border-white/20 text-white placeholder-ocean-200 focus:outline-none focus:bg-white focus:text-slate-800 focus:placeholder-slate-400 transition-all text-sm">
+                        <i data-lucide="search" class="w-4 h-4 text-ocean-200 absolute left-3.5 top-2.5 pointer-events-none" id="searchIcon"></i>
+                    </div>
+                    <button onclick="fetchCSVData()" title="重新整理資料" class="p-2 bg-white/15 hover:bg-white/25 rounded-xl border border-white/20 transition-colors">
+                        <i data-lucide="refresh-cw" class="w-5 h-5 text-white" id="refreshIcon"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 分類篩選列 -->
+    <div class="bg-white border-b border-ocean-100 shadow-sm sticky top-[76px] md:top-[80px] z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar" id="categoryContainer">
+                <span class="text-xs font-semibold text-ocean-700 uppercase tracking-wider mr-2 flex items-center shrink-0">
+                    <i data-lucide="filter" class="w-3.5 h-3.5 mr-1"></i> 分類篩選：
+                </span>
+                <!-- 動態生成的分類按鈕將放在這裡 -->
+                <div class="animate-pulse flex space-x-2">
+                    <div class="h-8 w-16 bg-ocean-100 rounded-full"></div>
+                    <div class="h-8 w-20 bg-ocean-100 rounded-full"></div>
+                    <div class="h-8 w-20 bg-ocean-100 rounded-full"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- 狀態提示框 (載入中 / 錯誤訊息) -->
+        <div id="statusMessage" class="hidden mb-6 p-4 rounded-2xl bg-ocean-50 border border-ocean-200 text-ocean-800 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <i data-lucide="info" class="w-5 h-5 text-ocean-600 shrink-0"></i>
+                <span id="statusText" class="text-sm font-medium">正在載入台北美食資料...</span>
+            </div>
+        </div>
+
+        <!-- 雙欄響應式佈局：左側店家列表，右側詳細資訊與地圖 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- 左側欄：店家列表 (佔 5 欄) -->
+            <div class="lg:col-span-5 flex flex-col bg-white rounded-2xl shadow-sm border border-ocean-100 overflow-hidden">
+                <div class="p-4 bg-ocean-50/70 border-b border-ocean-100 flex items-center justify-between">
+                    <h2 class="font-bold text-ocean-900 flex items-center gap-2">
+                        <i data-lucide="store" class="w-5 h-5 text-ocean-600"></i>
+                        <span id="listTitle">所有美食店家</span>
+                    </h2>
+                    <span id="storeCount" class="text-xs font-semibold bg-ocean-600 text-white px-2.5 py-1 rounded-full">0 間</span>
+                </div>
+                
+                <!-- 店家清單容器 -->
+                <div id="storeList" class="divide-y divide-slate-100 max-h-[500px] lg:max-h-[calc(100vh-260px)] overflow-y-auto p-2 space-y-1.5">
+                    <!-- 動態生成店家卡片 -->
+                </div>
+            </div>
+
+            <!-- 右側欄：店家詳細資料 + Google Maps iframe (佔 7 欄) -->
+            <div class="lg:col-span-7 flex flex-col gap-6 lg:sticky lg:top-[150px]">
+                
+                <!-- 店家詳細資訊卡片 -->
+                <div id="detailCard" class="bg-white rounded-2xl shadow-md border border-ocean-100 overflow-hidden transition-all">
+                    <!-- 頂部裝飾條 -->
+                    <div class="h-2 bg-gradient-to-r from-ocean-500 to-blue-600"></div>
+                    
+                    <div class="p-6">
+                        <!-- 預設空狀態 -->
+                        <div id="emptyDetail" class="py-12 text-center text-slate-400">
+                            <div class="w-16 h-16 bg-ocean-50 rounded-full flex items-center justify-center mx-auto mb-3 text-ocean-400">
+                                <i data-lucide="map-pin" class="w-8 h-8"></i>
+                            </div>
+                            <p class="text-base font-medium text-slate-600">請從左側選擇一間美食店家</p>
+                            <p class="text-sm mt-1">點擊後將在此顯示完整介紹與地圖位置</p>
+                        </div>
+
+                        <!-- 實際店家資料內容 (選中後顯示) -->
+                        <div id="storeDetailContent" class="hidden space-y-4">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <div class="flex items-center gap-2 mb-1.5">
+                                        <span id="detailCategory" class="text-xs font-bold px-3 py-1 rounded-full bg-ocean-100 text-ocean-700">分類</span>
+                                        <span id="detailDistrict" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hidden">區域</span>
+                                    </div>
+                                    <h3 id="detailName" class="text-2xl font-bold text-slate-900">店家名稱</h3>
+                                </div>
+                                
+                                <!-- 外部開啟 Google Maps 按鈕 -->
+                                <a id="externalMapBtn" href="#" target="_blank" rel="noopener noreferrer" 
+                                   class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-medium shadow-sm transition-all shrink-0">
+                                    <i data-lucide="navigation" class="w-4 h-4"></i>
+                                    <span>Google 導航</span>
+                                </a>
+                            </div>
+
+                            <!-- 動態詳細欄位網格 (自動呈現 CSV 中的所有其他欄位，如地址、電話、營業時間、推薦菜色等) -->
+                            <div id="detailFieldsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                                <!-- JS 動態填入欄位 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Google Maps iframe 區塊 -->
+                <div class="bg-white rounded-2xl shadow-md border border-ocean-100 overflow-hidden flex flex-col">
+                    <div class="px-5 py-3 bg-ocean-50/80 border-b border-ocean-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2 text-ocean-900 font-semibold text-sm">
+                            <i data-lucide="map" class="w-4 h-4 text-ocean-600"></i>
+                            <span id="mapHeaderTitle">地圖位置預覽</span>
+                        </div>
+                        <span class="text-xs text-ocean-600" id="mapAddressHint">預設顯示：台北市</span>
+                    </div>
+                    
+                    <!-- 響應式地圖容器 -->
+                    <div class="relative w-full h-[320px] sm:h-[380px] bg-slate-100">
+                        <iframe 
+                            id="googleMapIframe"
+                            class="w-full h-full border-0"
+                            loading="lazy"
+                            allowfullscreen
+                            referrerpolicy="no-referrer-when-downgrade"
+                            src="https://maps.google.com/maps?q=台北市&t=&z=13&ie=UTF8&iwloc=&output=embed">
+                        </iframe>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-ocean-100 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+            台北美食地圖系統 • 資料即時同步自 Google Sheets CSV
+        </div>
+    </footer>
+
+    <script>
+        // Google Sheets 發佈的 CSV 網址
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTuNeO1XKA62pjau4Y8c_CKkb-KpKi3UWxoVowqO7F7tpEWtDkCLY6EYDZ6l4E1pw_z5pvinyB5OdXR/pub?gid=0&single=true&output=csv';
+
+        // 全域狀態管理
+        let allStores = [];          // 儲存所有解析後的店家物件
+        let headers = [];            // CSV 標題欄位
+        let colMapping = {};         // 自動對應的關鍵欄位名稱 (分類、店名、地址等)
+        let currentCategory = '全部'; // 目前選擇的分類
+        let searchQuery = '';        // 搜尋關鍵字
+        let selectedStoreIndex = null;
+
+        // 初始化圖示與載入資料
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            fetchCSVData();
+
+            // 綁定搜尋框事件
+            const searchInput = document.getElementById('searchInput');
+            const searchIcon = document.getElementById('searchIcon');
+            
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value.trim().toLowerCase();
+                renderStoreList();
+            });
+
+            searchInput.addEventListener('focus', () => {
+                searchIcon.classList.remove('text-ocean-200');
+                searchIcon.classList.add('text-ocean-600');
+            });
+
+            searchInput.addEventListener('blur', () => {
+                searchIcon.classList.add('text-ocean-200');
+                searchIcon.classList.remove('text-ocean-600');
+            });
+        });
+
+        // 顯示狀態訊息
+        function showStatus(msg, isError = false) {
+            const box = document.getElementById('statusMessage');
+            const text = document.getElementById('statusText');
+            box.classList.remove('hidden', 'bg-ocean-50', 'border-ocean-200', 'text-ocean-800', 'bg-red-50', 'border-red-200', 'text-red-800');
+            
+            if (isError) {
+                box.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+            } else {
+                box.classList.add('bg-ocean-50', 'border-ocean-200', 'text-ocean-800');
+            }
+            text.textContent = msg;
+        }
+
+        function hideStatus() {
+            document.getElementById('statusMessage').classList.add('hidden');
+        }
+
+        // 讀取並解析 CSV 資料
+        function fetchCSVData() {
+            const refreshIcon = document.getElementById('refreshIcon');
+            refreshIcon.classList.add('animate-spin');
+            showStatus('正在從雲端讀取最新台北美食資料，請稍候...');
+
+            Papa.parse(CSV_URL, {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    refreshIcon.classList.remove('animate-spin');
+                    
+                    if (!results.data || results.data.length === 0) {
+                        showStatus('讀取成功，但 CSV 檔案中似乎沒有資料。', true);
+                        return;
+                    }
+
+                    headers = results.meta.fields || Object.keys(results.data[0]);
+                    detectColumns(headers);
+                    
+                    // 過濾掉沒有店名的空資料列
+                    allStores = results.data.filter(row => {
+                        const name = row[colMapping.name];
+                        return name && name.trim() !== '';
+                    });
+
+                    hideStatus();
+                    renderCategories();
+                    renderStoreList();
+
+                    // 預設自動選取第一間店家，讓畫面更豐富
+                    if (allStores.length > 0) {
+                        selectStore(allStores[0]);
+                    }
+                },
+                error: function(err) {
+                    refreshIcon.classList.remove('animate-spin');
+                    console.error('CSV 載入失敗:', err);
+                    showStatus('無法讀取 CSV 資料，請確認網路連線或 Google 試算表權限設定。', true);
+                }
+            });
+        }
+
+        // 智慧偵測 CSV 欄位名稱 (容錯處理各種可能的中文命名)
+        function detectColumns(fields) {
+            colMapping = {
+                category: fields.find(f => /分類|類別|種類|type|category/i.test(f)) || fields[0],
+                name: fields.find(f => /店名|名稱|餐廳|店家|name|title/i.test(f)) || fields[1] || fields[0],
+                address: fields.find(f => /地址|位置|地點|address|location/i.test(f)) || fields.find(f => /路|街|段|號/.test(f)) || '',
+                district: fields.find(f => /區|行政區|地區|district/i.test(f)) || ''
+            };
+        }
+
+        // 渲染頂部分類按鈕
+        function renderCategories() {
+            const container = document.getElementById('categoryContainer');
+            // 取得所有不重複的分類
+            const categoriesSet = new Set(['全部']);
+            
+            allStores.forEach(store => {
+                const cat = (store[colMapping.category] || '未分類').trim();
+                if (cat) categoriesSet.add(cat);
+            });
+
+            const categories = Array.from(categoriesSet);
+            
+            let html = `
+                <span class="text-xs font-semibold text-ocean-800 uppercase tracking-wider mr-1 flex items-center shrink-0">
+                    <i data-lucide="layers" class="w-3.5 h-3.5 mr-1 text-ocean-600"></i> 分類：
+                </span>
+            `;
+
+            categories.forEach(cat => {
+                const isActive = cat === currentCategory;
+                const activeClass = isActive 
+                    ? 'bg-ocean-600 text-white shadow-md shadow-ocean-600/25 ring-2 ring-ocean-600 ring-offset-1' 
+                    : 'bg-ocean-50 text-ocean-700 hover:bg-ocean-100 border border-ocean-200/70';
+                
+                // 計算該分類數量
+                const count = cat === '全部' 
+                    ? allStores.length 
+                    : allStores.filter(s => (s[colMapping.category] || '未分類').trim() === cat).length;
+
+                html += `
+                    <button onclick="setCategory('${cat.replace(/'/g, "\\'")}')" 
+                        class="px-3.5 py-1.5 rounded-full text-sm font-medium transition-all shrink-0 flex items-center gap-1.5 ${activeClass}">
+                        <span>${cat}</span>
+                        <span class="text-xs px-1.5 py-0.2 rounded-full ${isActive ? 'bg-white/25 text-white' : 'bg-ocean-200/60 text-ocean-800'}">${count}</span>
+                    </button>
+                `;
+            });
+
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // 切換分類
+        function setCategory(category) {
+            currentCategory = category;
+            renderCategories();
+            renderStoreList();
+        }
+
+        // 渲染左側店家列表
+        function renderStoreList() {
+            const listContainer = document.getElementById('storeList');
+            const listTitle = document.getElementById('listTitle');
+            const storeCount = document.getElementById('storeCount');
+
+            // 篩選符合條件的店家
+            const filteredStores = allStores.filter(store => {
+                const cat = (store[colMapping.category] || '未分類').trim();
+                const matchCat = (currentCategory === '全部' || cat === currentCategory);
+                
+                if (!matchCat) return false;
+
+                if (searchQuery) {
+                    // 搜尋所有欄位內容
+                    return Object.values(store).some(val => 
+                        String(val).toLowerCase().includes(searchQuery)
+                    );
+                }
+                return true;
+            });
+
+            listTitle.textContent = currentCategory === '全部' ? '所有台北美食' : `${currentCategory} 推薦清單`;
+            storeCount.textContent = `${filteredStores.length} 間`;
+
+            if (filteredStores.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="py-12 text-center text-slate-400">
+                        <i data-lucide="search-x" class="w-10 h-10 mx-auto mb-2 text-ocean-300"></i>
+                        <p class="text-sm font-medium text-slate-600">找不到符合條件的店家</p>
+                        <p class="text-xs mt-1">請嘗試切換其他分類或清除搜尋關鍵字</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            listContainer.innerHTML = '';
+            filteredStores.forEach((store) => {
+                const name = store[colMapping.name] || '未命名店家';
+                const category = store[colMapping.category] || '美食';
+                const address = colMapping.address ? store[colMapping.address] : '';
+                const isSelected = selectedStoreIndex === allStores.indexOf(store);
+
+                const itemBtn = document.createElement('button');
+                itemBtn.className = `w-full text-left p-3.5 rounded-xl transition-all flex items-start justify-between gap-3 group ${
+                    isSelected 
+                    ? 'bg-gradient-to-r from-ocean-600 to-blue-600 text-white shadow-md' 
+                    : 'hover:bg-ocean-50/80 text-slate-700 bg-white'
+                }`;
+                
+                itemBtn.onclick = () => selectStore(store);
+
+                itemBtn.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                                isSelected ? 'bg-white/20 text-white' : 'bg-ocean-100 text-ocean-700'
+                            }">${category}</span>
+                            <h3 class="font-bold text-base truncate ${isSelected ? 'text-white' : 'text-slate-900 group-hover:text-ocean-700'}">
+                                ${name}
+                            </h3>
+                        </div>
+                        ${address ? `
+                            <p class="text-xs truncate flex items-center gap-1 mt-1 ${isSelected ? 'text-ocean-100' : 'text-slate-500'}">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-ocean-200' : 'text-ocean-500'}"></i>
+                                <span>${address}</span>
+                            </p>
+                        ` : ''}
+                    </div>
+                    <div class="self-center shrink-0">
+                        <i data-lucide="chevron-right" class="w-5 h-5 transition-transform group-hover:translate-x-0.5 ${
+                            isSelected ? 'text-white' : 'text-slate-300 group-hover:text-ocean-500'
+                        }"></i>
+                    </div>
+                `;
+
+                listContainer.appendChild(itemBtn);
+            });
+
+            lucide.createIcons();
+        }
+
+        // 點選店家：顯示詳細資料並更新 Google Maps iframe
+        function selectStore(store) {
+            selectedStoreIndex = allStores.indexOf(store);
+            // 重新渲染列表以更新選中樣式
+            renderStoreList();
+
+            const emptyDetail = document.getElementById('emptyDetail');
+            const detailContent = document.getElementById('storeDetailContent');
+            
+            emptyDetail.classList.add('hidden');
+            detailContent.classList.remove('hidden');
+
+            const name = store[colMapping.name] || '未命名店家';
+            const category = store[colMapping.category] || '精選美食';
+            const address = colMapping.address ? (store[colMapping.address] || '').trim() : '';
+            const district = colMapping.district ? (store[colMapping.district] || '').trim() : '';
+
+            // 設定主標題與標籤
+            document.getElementById('detailName').textContent = name;
+            document.getElementById('detailCategory').textContent = category;
+            
+            const districtBadge = document.getElementById('detailDistrict');
+            if (district) {
+                districtBadge.textContent = district;
+                districtBadge.classList.remove('hidden');
+            } else {
+                districtBadge.classList.add('hidden');
+            }
+
+            // 組合地圖搜尋字串 (優先使用地址，若地址不包含台北則加上「台北市」提高定位精準度)
+            let mapQuery = '';
+            if (address) {
+                mapQuery = address.includes('台北') || address.includes('臺北') ? address : `台北市 ${address}`;
+                // 加上店名讓地標更精準
+                mapQuery = `${mapQuery} (${name})`;
+            } else {
+                mapQuery = `台北市 ${name}`;
+            }
+
+            // 更新外部導航連結
+            const externalBtn = document.getElementById('externalMapBtn');
+            externalBtn.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+
+            // 動態生成所有詳細欄位 (呈現 CSV 裡的完整資訊)
+            const grid = document.getElementById('detailFieldsGrid');
+            grid.innerHTML = '';
+
+            headers.forEach(header => {
+                // 略過已經顯示在標題的店名與分類
+                if (header === colMapping.name || header === colMapping.category) return;
+                
+                const value = (store[header] || '').trim();
+                if (!value) return; // 空值不顯示
+
+                // 判斷是否為網址 (例如官網、食記連結、FB/IG)
+                const isUrl = /^https?:\/\//i.test(value);
+                // 判斷是否為地址或長文字 (例如地址、簡介、備註、推薦菜色)，若是則強制跨兩欄顯示
+                const isFullWidth = header === colMapping.address || /地址|位置|地點|address|location/i.test(header) || value.length > 25 || /簡介|備註|說明|特色|推薦|評論/.test(header);
+                // 判斷是否為區域、電話、地址或簡介，若是則讓下方說明文字與上方標題文字第一個字對齊
+                const isAlignedBelow = /區域|地區|行政區|電話|手機|聯絡|地址|位置|地點|簡介|說明|介紹|備註/.test(header);
+
+                const fieldDiv = document.createElement('div');
+                fieldDiv.className = `p-3 rounded-xl bg-ocean-50/50 border border-ocean-100/80 ${isFullWidth ? 'sm:col-span-2' : ''}`;
+
+                // 根據欄位名稱挑選適合的圖示
+                let iconName = 'info';
+                if (/地址|位置/.test(header)) iconName = 'map-pin';
+                else if (/電話|手機|聯絡/.test(header)) iconName = 'phone';
+                else if (/時間|營業|公休/.test(header)) iconName = 'clock';
+                else if (/價位|價格|消費|均消/.test(header)) iconName = 'circle-dollar-sign';
+                else if (/推薦|招牌|菜色|必點/.test(header)) iconName = 'star';
+                else if (/捷運|交通/.test(header)) iconName = 'train';
+                else if (/區域|地區|行政區/.test(header)) iconName = 'map';
+                else if (/簡介|說明|介紹|備註/.test(header)) iconName = 'file-text';
+                else if (isUrl) iconName = 'external-link';
+
+                const valueHtml = isUrl 
+                    ? `<a href="${value}" target="_blank" rel="noopener noreferrer" class="text-ocean-600 hover:text-ocean-800 underline font-medium inline-flex items-center gap-1">點擊開啟連結 <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i></a>` 
+                    : value;
+
+                if (isAlignedBelow) {
+                    // 將 icon 放在標題與下方說明文字左邊的中間，右側文字上下對齊，說明文字改為粗體
+                    fieldDiv.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <div class="flex items-center justify-center shrink-0">
+                                <i data-lucide="${iconName}" class="w-4 h-4 text-ocean-500"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-xs font-semibold text-ocean-700 mb-0.5">
+                                    <span>${header}</span>
+                                </div>
+                                <div class="text-sm font-bold text-slate-800 break-words leading-relaxed">
+                                    ${valueHtml}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    fieldDiv.innerHTML = `
+                        <div class="text-xs font-semibold text-ocean-700 flex items-center gap-1.5 mb-1">
+                            <i data-lucide="${iconName}" class="w-3.5 h-3.5 text-ocean-500"></i>
+                            <span>${header}</span>
+                        </div>
+                        <div class="text-sm text-slate-800 break-words leading-relaxed">
+                            ${valueHtml}
+                        </div>
+                    `;
+                }
+                grid.appendChild(fieldDiv);
+            });
+
+            // 更新 Google Maps iframe
+            updateGoogleMap(mapQuery, name, address);
+            lucide.createIcons();
+
+            // 在手機版點選店家時，平滑捲動到詳細資料區
+            if (window.innerWidth < 1024) {
+                document.getElementById('detailCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        // 更新 Google Maps iframe 定位
+        function updateGoogleMap(query, storeName, address) {
+            const iframe = document.getElementById('googleMapIframe');
+            const headerTitle = document.getElementById('mapHeaderTitle');
+            const addressHint = document.getElementById('mapAddressHint');
+
+            headerTitle.textContent = `${storeName} - 地圖位置`;
+            addressHint.textContent = address || `台北市 ${storeName}`;
+
+            // 使用無需 API Key 的標準 Google Maps Embed 查詢格式
+            const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(query)}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+            iframe.src = embedUrl;
+        }
+    </script>
+
+    <style>
+        /* 隱藏分類橫向捲動條但保留捲動功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</body>
+</html>

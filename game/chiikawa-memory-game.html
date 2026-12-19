@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>吉伊卡哇古文明尋寶記｜歷史古物記憶翻翻樂</title>
+  <style>
+    :root {
+      --ancient-dark: #120b07;
+      --ancient-brown: #2a1810;
+      --ancient-gold: #f39c12;
+      --ancient-amber: #e67e22;
+      --parchment: #f4e4bc;
+      --parchment-dark: #d5c396;
+      --stone-wall: #3d2c23;
+      --text-gold: #f1c40f;
+      --card-radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: radial-gradient(circle at 50% 30%, #3a2214 0%, #1c0e07 60%, #0a0402 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      color: var(--parchment);
+    }
+
+    /* 考古遺跡背景氛圍：火把光影與灰塵粒子 */
+    .ruins-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        radial-gradient(circle at 20% 20%, rgba(243, 156, 18, 0.15) 0%, transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(230, 126, 34, 0.12) 0%, transparent 40%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 飄動灰塵粒子 */
+    .dust-particle {
+      position: absolute;
+      background: rgba(243, 156, 18, 0.4);
+      border-radius: 50%;
+      pointer-events: none;
+      animation: floatDust linear infinite;
+      z-index: 2;
+    }
+
+    @keyframes floatDust {
+      0% {
+        transform: translateY(0) translateX(0) scale(0.8);
+        opacity: 0;
+      }
+      50% {
+        opacity: 0.6;
+      }
+      100% {
+        transform: translateY(-100vh) translateX(30px) scale(1.2);
+        opacity: 0;
+      }
+    }
+
+    /* 主應用容器 */
+    .app-container {
+      position: relative;
+      z-index: 10;
+      width: 95%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+    }
+
+    /* 頂部 HUD 儀表板 (羊皮紙石版質感) */
+    .header-panel {
+      width: 100%;
+      background: linear-gradient(135deg, #2c1a11 0%, #1a0e08 100%);
+      border: 3px solid #8b5a2b;
+      box-shadow: 0 0 15px rgba(243, 156, 18, 0.2), inset 0 0 10px rgba(0,0,0,0.8);
+      border-radius: 16px;
+      padding: 12px 16px;
+      text-align: center;
+    }
+
+    .game-title {
+      font-size: clamp(1.1rem, 4.2vw, 1.45rem);
+      font-weight: 800;
+      color: var(--text-gold);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8), 0 0 8px rgba(241, 196, 15, 0.4);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hud-card {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 6px 8px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+    }
+
+    .hud-label {
+      font-size: 0.75rem;
+      color: var(--parchment-dark);
+    }
+
+    .hud-value {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+
+    /* 時間倒數進度條 */
+    .timer-bar-container {
+      width: 100%;
+      height: 10px;
+      background: rgba(0, 0, 0, 0.6);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 10px;
+      border: 1px solid rgba(212, 175, 55, 0.4);
+    }
+
+    .timer-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #2ecc71, #f1c40f, #e74c3c);
+      transition: width 0.3s linear;
+      border-radius: 6px;
+    }
+
+    /* 4x4 卡牌網格 */
+    .board-container {
+      width: 100%;
+      aspect-ratio: 1;
+      max-height: 68vh;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 10px;
+      perspective: 1000px;
+    }
+
+    /* 卡牌 3D 結構 */
+    .card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      border-radius: var(--card-radius);
+    }
+
+    .card-inner {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      border-radius: var(--card-radius);
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front,
+    .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: var(--card-radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+
+    /* 卡牌背面：古代寶藏石板與金屬邊框 */
+    .card-back {
+      background: linear-gradient(135deg, #4a301e 0%, #21130a 100%);
+      border: 2px solid #d4af37;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8);
+    }
+
+    .card-back-icon {
+      font-size: clamp(1.5rem, 5vw, 2.2rem);
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
+    }
+
+    .card-back-text {
+      font-size: clamp(0.6rem, 1.9vw, 0.72rem);
+      color: var(--parchment);
+      margin-top: 4px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    /* 卡牌正面：羊皮紙古物插畫圖紙 */
+    .card-front {
+      background: #f7edd0;
+      transform: rotateY(180deg);
+      border: 3px solid #8b5a2b;
+      color: #2c1a11;
+      padding: 5px;
+      box-sizing: border-box;
+      background-image: radial-gradient(#e4d4aa 10%, transparent 11%);
+      background-size: 8px 8px;
+    }
+
+    .card-svg-wrapper {
+      width: 82%;
+      height: 68%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-svg-wrapper svg {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.2));
+    }
+
+    .card-name {
+      font-size: clamp(0.62rem, 2vw, 0.75rem);
+      font-weight: 800;
+      color: #3d2314;
+      margin-top: 2px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* 配對成功與失敗特效 */
+    .card.matched .card-front {
+      border-color: #2ecc71;
+      background: #e8f8f5;
+      animation: matchGlow 0.6s ease-in-out;
+    }
+
+    @keyframes matchGlow {
+      0% { transform: rotateY(180deg) scale(1); }
+      50% { transform: rotateY(180deg) scale(1.08); box-shadow: 0 0 20px var(--ancient-gold); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+
+    .card.shake .card-inner {
+      animation: shakeCard 0.4s ease-in-out;
+    }
+
+    @keyframes shakeCard {
+      0%, 100% { transform: rotateY(180deg) translateX(0); }
+      20%, 60% { transform: rotateY(180deg) translateX(-6px); }
+      40%, 80% { transform: rotateY(180deg) translateX(6px); }
+    }
+
+    /* 彈出式視窗 (Modal Overlay) */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(10, 5, 2, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-content {
+      background: linear-gradient(135deg, #3d2516 0%, #1c0e07 100%);
+      border: 3px solid var(--ancient-gold);
+      border-radius: 20px;
+      padding: 28px 20px;
+      width: 100%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .modal-icon {
+      font-size: 3.5rem;
+      animation: floatIcon 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatIcon {
+      0% { transform: translateY(-5px); }
+      100% { transform: translateY(5px); }
+    }
+
+    .modal-title {
+      font-size: 1.45rem;
+      color: var(--text-gold);
+      font-weight: 800;
+    }
+
+    .modal-desc {
+      font-size: 0.95rem;
+      color: var(--parchment);
+      line-height: 1.6;
+    }
+
+    .btn {
+      background: linear-gradient(180deg, #f39c12 0%, #d35400 100%);
+      color: #ffffff;
+      border: 2px solid #f1c40f;
+      padding: 12px 32px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(211, 84, 0, 0.5);
+      transition: all 0.2s ease;
+      width: 80%;
+      max-width: 240px;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(243, 156, 18, 0.7);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    /* 記憶預覽提示橫幅 */
+    .preview-banner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(20, 10, 5, 0.92);
+      border: 2px solid var(--ancient-gold);
+      color: var(--parchment);
+      padding: 14px 28px;
+      border-radius: 20px;
+      font-weight: 800;
+      font-size: 1.2rem;
+      pointer-events: none;
+      z-index: 50;
+      display: none;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.8);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 考古遺跡背景氛圍 -->
+  <div class="ruins-bg"></div>
+  <div id="dustContainer"></div>
+
+  <!-- 遊戲主畫面容器 -->
+  <div class="app-container">
+    <!-- 頂部 HUD -->
+    <header class="header-panel">
+      <h1 class="game-title">🏺 吉伊卡哇古文明尋寶記</h1>
+      <div class="hud-grid">
+        <div class="hud-card">
+          <span class="hud-label">關卡</span>
+          <span class="hud-value" id="levelDisplay">LEVEL 1</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">剩餘時間</span>
+          <span class="hud-value" id="timerDisplay">90 秒</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">找到古物</span>
+          <span class="hud-value" id="pairsDisplay">0 / 8</span>
+        </div>
+      </div>
+      <div class="timer-bar-container">
+        <div class="timer-bar" id="timerBar"></div>
+      </div>
+    </header>
+
+    <!-- 卡牌 4x4 網格 -->
+    <main class="board-container" id="boardContainer"></main>
+  </div>
+
+  <!-- 記憶預覽橫幅 -->
+  <div class="preview-banner" id="previewBanner">🔍 探險記憶：<span id="previewCountdown">3</span> 秒</div>
+
+  <!-- 首頁 / 開始遊戲彈窗 -->
+  <div class="modal-overlay" id="startModal">
+    <div class="modal-content">
+      <div class="modal-icon">🏺</div>
+      <h2 class="modal-title">吉伊卡哇古文明尋寶記</h2>
+      <p class="modal-desc">
+        歷史古物記憶翻翻樂<br><br>
+        玩家扮演考古探險隊員，協助吉伊卡哇與夥伴們探索神秘古文明遺跡，在有限時間內找出相同的歷史古物吧！
+      </p>
+      <button class="btn" id="startBtn">▶ 開始遊戲</button>
+    </div>
+  </div>
+
+  <!-- 過關彈窗 -->
+  <div class="modal-overlay hidden" id="winModal">
+    <div class="modal-content">
+      <div class="modal-icon">🎉</div>
+      <h2 class="modal-title">考古成功！</h2>
+      <p class="modal-desc" id="winDesc">
+        吉伊卡哇找到失落文明寶藏！<br>準備挑戰下一個 LEVEL！
+      </p>
+      <button class="btn" id="nextLevelBtn">下一關 ▶</button>
+    </div>
+  </div>
+
+  <!-- 失敗彈窗 -->
+  <div class="modal-overlay hidden" id="loseModal">
+    <div class="modal-content">
+      <div class="modal-icon">⏳</div>
+      <h2 class="modal-title">考古時間結束！</h2>
+      <p class="modal-desc">
+        探險隊未能完成古物收集。<br>請重新挑戰！
+      </p>
+      <button class="btn" id="restartBtn">🔄 重新開始</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================================================
+    // 1. Web Audio API 原生音效系統 (SoundSystem)
+    // ==========================================================================
+    const SoundSystem = (() => {
+      let audioCtx = null;
+
+      function initAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playSound(type) {
+        initAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+
+        switch (type) {
+          case 'click': { // 石板點擊聲
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.05);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.05);
+            break;
+          }
+
+          case 'match': { // 尋獲寶物黃金鐘聲
+            const notes = [587.33, 739.99, 880, 1174.66]; // D5, F#5, A5, D6
+            notes.forEach((freq, i) => {
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              const startTime = now + i * 0.07;
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, startTime);
+              gain.gain.setValueAtTime(0.2, startTime);
+              gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.3);
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(startTime);
+              osc.stop(startTime + 0.3);
+            });
+            break;
+          }
+
+          case 'mismatch': { // 錯誤震動音
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.setValueAtTime(110, now + 0.1);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.22);
+            break;
+          }
+
+          case 'victory': { // 考古成功勝利樂音
+            const melody = [587.33, 739.99, 880, 1046.50, 1174.66];
+            melody.forEach((freq, i) => {
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              const startTime = now + i * 0.09;
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, startTime);
+              gain.gain.setValueAtTime(0.22, startTime);
+              gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(startTime);
+              osc.stop(startTime + 0.35);
+            });
+            break;
+          }
+
+          case 'timeout': { // 時間耗盡警報
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.setValueAtTime(110, now + 0.15);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.45);
+            break;
+          }
+        }
+      }
+
+      return { playSound };
+    })();
+
+    // ==========================================================================
+    // 2. 吉伊卡哇正版貼紙風格圖卡資料庫 (SVG 精密繪製)
+    // ==========================================================================
+    const ARCHAEOLOGY_DECK = [
+      {
+        id: 'chiikawa_cheer',
+        name: '吉伊卡哇歡呼',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 吉伊卡哇開心張手姿態 -->
+          <ellipse cx="50" cy="56" rx="34" ry="30" fill="#ffffff" stroke="#2c1a11" stroke-width="3"/>
+          <ellipse cx="28" cy="30" rx="7" ry="10" fill="#ffffff" stroke="#2c1a11" stroke-width="3" transform="rotate(-12 28 30)"/>
+          <ellipse cx="72" cy="30" rx="7" ry="10" fill="#ffffff" stroke="#2c1a11" stroke-width="3" transform="rotate(12 72 30)"/>
+          <path d="M 20 54 Q 10 42 16 36 Q 22 36 26 48" fill="#ffffff" stroke="#2c1a11" stroke-width="2.8" stroke-linejoin="round"/>
+          <path d="M 80 54 Q 90 42 84 36 Q 78 36 74 48" fill="#ffffff" stroke="#2c1a11" stroke-width="2.8" stroke-linejoin="round"/>
+          <ellipse cx="36" cy="84" rx="6" ry="4" fill="#ffffff" stroke="#2c1a11" stroke-width="2.5"/>
+          <ellipse cx="64" cy="84" rx="6" ry="4" fill="#ffffff" stroke="#2c1a11" stroke-width="2.5"/>
+          <ellipse cx="38" cy="52" rx="4" ry="5.5" fill="#2c1a11"/>
+          <ellipse cx="62" cy="52" rx="4" ry="5.5" fill="#2c1a11"/>
+          <circle cx="36.5" cy="50" r="1.6" fill="#ffffff"/>
+          <circle cx="60.5" cy="50" r="1.6" fill="#ffffff"/>
+          <ellipse cx="28" cy="60" rx="5.5" ry="3.5" fill="#ffb3c6"/>
+          <ellipse cx="72" cy="60" rx="5.5" ry="3.5" fill="#ffb3c6"/>
+          <path d="M 44 60 Q 50 66 56 60 Z" fill="#e74c3c" stroke="#2c1a11" stroke-width="2" stroke-linejoin="round"/>
+        </svg>`
+      },
+      {
+        id: 'hachiware_icecream',
+        name: '小八貓冰淇淋',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 小八貓 + 藍色八字頭頂 + 冰淇淋 -->
+          <ellipse cx="50" cy="56" rx="34" ry="30" fill="#ffffff" stroke="#2c1a11" stroke-width="3"/>
+          <ellipse cx="28" cy="28" rx="8" ry="11" fill="#3498db" stroke="#2c1a11" stroke-width="3" transform="rotate(-15 28 28)"/>
+          <ellipse cx="72" cy="28" rx="8" ry="11" fill="#3498db" stroke="#2c1a11" stroke-width="3" transform="rotate(15 72 28)"/>
+          <path d="M 22 34 C 36 32 44 45 50 45 C 56 45 64 32 78 34 C 83 48 83 56 83 56 C 83 56 70 36 50 48 C 30 36 17 56 17 56 Z" fill="#3498db"/>
+          <ellipse cx="38" cy="52" rx="4" ry="5.5" fill="#2c1a11"/>
+          <ellipse cx="62" cy="52" rx="4" ry="5.5" fill="#2c1a11"/>
+          <circle cx="36.5" cy="50" r="1.6" fill="#ffffff"/>
+          <circle cx="60.5" cy="50" r="1.6" fill="#ffffff"/>
+          <path d="M 45 60 Q 50 58 50 61 Q 50 58 55 60" fill="none" stroke="#2c1a11" stroke-width="2.2" stroke-linecap="round"/>
+          <ellipse cx="28" cy="58" rx="4.5" ry="3" fill="#ffb3c6"/>
+          <ellipse cx="72" cy="58" rx="4.5" ry="3" fill="#ffb3c6"/>
+          <polygon points="66,78 78,78 72,92" fill="#e67e22" stroke="#2c1a11" stroke-width="2"/>
+          <circle cx="72" cy="74" r="8" fill="#1abc9c" stroke="#2c1a11" stroke-width="2"/>
+          <path d="M 72 66 Q 76 62 72 58" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        id: 'usagi_sword',
+        name: '兔兔討伐棒',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 兔兔 + 討伐棒 -->
+          <ellipse cx="46" cy="62" rx="30" ry="26" fill="#fff3a0" stroke="#2c1a11" stroke-width="3"/>
+          <ellipse cx="34" cy="24" rx="6" ry="17" fill="#fff3a0" stroke="#2c1a11" stroke-width="3" transform="rotate(-10 34 24)"/>
+          <ellipse cx="56" cy="22" rx="6" ry="17" fill="#fff3a0" stroke="#2c1a11" stroke-width="3" transform="rotate(10 56 22)"/>
+          <ellipse cx="34" cy="24" rx="3" ry="11" fill="#ffccd5"/>
+          <ellipse cx="56" cy="22" rx="3" ry="11" fill="#ffccd5"/>
+          <ellipse cx="36" cy="56" rx="3.5" ry="5" fill="#2c1a11"/>
+          <ellipse cx="58" cy="55" rx="3.5" ry="5" fill="#2c1a11"/>
+          <circle cx="35" cy="54" r="1.4" fill="#ffffff"/>
+          <circle cx="57" cy="53" r="1.4" fill="#ffffff"/>
+          <path d="M 42 62 Q 47 68 52 62 Z" fill="#e74c3c" stroke="#2c1a11" stroke-width="1.8"/>
+          <rect x="72" y="42" width="6" height="36" rx="2" fill="#bdc3c7" stroke="#2c1a11" stroke-width="2" transform="rotate(-20 72 42)"/>
+          <rect x="66" y="68" width="16" height="5" rx="2" fill="#f39c12" stroke="#2c1a11" stroke-width="2" transform="rotate(-20 66 68)"/>
+        </svg>`
+      },
+      {
+        id: 'momonga_fluffy',
+        name: '飛鼠小桃大尾巴',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 飛鼠小桃 + 蓬鬆巨大尾巴 -->
+          <path d="M 55 65 C 80 70 95 50 90 30 C 85 10 65 15 60 30 C 55 40 52 55 55 65 Z" fill="#5dade2" stroke="#2c1a11" stroke-width="3"/>
+          <path d="M 68 35 Q 80 30 78 45" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="42" cy="58" rx="28" ry="25" fill="#ffffff" stroke="#2c1a11" stroke-width="3"/>
+          <ellipse cx="24" cy="34" rx="8" ry="11" fill="#5dade2" stroke="#2c1a11" stroke-width="3" transform="rotate(-20 24 34)"/>
+          <ellipse cx="58" cy="34" rx="8" ry="11" fill="#5dade2" stroke="#2c1a11" stroke-width="3" transform="rotate(20 58 34)"/>
+          <ellipse cx="32" cy="54" rx="4.5" ry="6" fill="#2c1a11"/>
+          <ellipse cx="52" cy="54" rx="4.5" ry="6" fill="#2c1a11"/>
+          <circle cx="30.5" cy="52" r="2" fill="#ffffff"/>
+          <circle cx="50.5" cy="52" r="2" fill="#ffffff"/>
+          <ellipse cx="24" cy="62" rx="4" ry="2.5" fill="#ffb3c6"/>
+          <ellipse cx="60" cy="62" rx="4" ry="2.5" fill="#ffb3c6"/>
+          <path d="M 40 62 Q 42 65 44 62" fill="none" stroke="#2c1a11" stroke-width="2" stroke-linecap="round"/>
+        </svg>`
+      },
+      {
+        id: 'shisa_floral',
+        name: '獅薩花襯衫',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 獅薩 + 沖繩風格花襯衫 -->
+          <path d="M 50 18 C 20 18 14 38 18 60 C 22 78 78 78 82 60 C 86 38 80 18 50 18 Z" fill="#f39c12" stroke="#2c1a11" stroke-width="3"/>
+          <ellipse cx="50" cy="48" rx="26" ry="22" fill="#fff3a0" stroke="#2c1a11" stroke-width="2.5"/>
+          <path d="M 28 64 L 72 64 L 76 88 L 24 88 Z" fill="#e74c3c" stroke="#2c1a11" stroke-width="2.5"/>
+          <circle cx="38" cy="74" r="2.5" fill="#f1c40f"/>
+          <circle cx="62" cy="74" r="2.5" fill="#f1c40f"/>
+          <ellipse cx="40" cy="46" rx="3.5" ry="4.5" fill="#2c1a11"/>
+          <ellipse cx="60" cy="46" rx="3.5" ry="4.5" fill="#2c1a11"/>
+          <path d="M 44 54 Q 50 60 56 54 Z" fill="#e67e22" stroke="#2c1a11" stroke-width="2"/>
+        </svg>`
+      },
+      {
+        id: 'chiikawa_hachiware_spa',
+        name: '吉伊小八泡溫泉',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 吉伊卡哇與小八貓雙人泡湯姿態 -->
+          <path d="M 12 60 Q 50 50 88 60 L 88 84 Q 50 90 12 84 Z" fill="#a0e0ff" stroke="#2c1a11" stroke-width="3"/>
+          <path d="M 30 25 Q 35 15 30 8 M 50 22 Q 55 12 50 5 M 70 25 Q 75 15 70 8" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+          <ellipse cx="36" cy="50" rx="18" ry="16" fill="#ffffff" stroke="#2c1a11" stroke-width="2.5"/>
+          <ellipse cx="25" cy="38" rx="4" ry="6" fill="#ffffff" stroke="#2c1a11" stroke-width="2" transform="rotate(-10 25 38)"/>
+          <ellipse cx="32" cy="50" rx="2" ry="3" fill="#2c1a11"/>
+          <ellipse cx="42" cy="50" rx="2" ry="3" fill="#2c1a11"/>
+          <ellipse cx="28" cy="54" rx="3" ry="2" fill="#ffb3c6"/>
+          <ellipse cx="64" cy="50" rx="18" ry="16" fill="#ffffff" stroke="#2c1a11" stroke-width="2.5"/>
+          <path d="M 52 42 C 58 38 64 45 68 45 C 72 45 76 38 80 42 C 82 50 82 54 82 54 C 82 54 74 42 64 48 C 54 42 52 54 52 54 Z" fill="#3498db"/>
+          <ellipse cx="58" cy="50" rx="2" ry="3" fill="#2c1a11"/>
+          <ellipse cx="68" cy="50" rx="2" ry="3" fill="#2c1a11"/>
+          <ellipse cx="72" cy="54" rx="3" ry="2" fill="#ffb3c6"/>
+        </svg>`
+      },
+      {
+        id: 'chiikawa_cart',
+        name: '購物車吉伊',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 戴粉紅帽坐購物車的吉伊卡哇 -->
+          <ellipse cx="50" cy="46" rx="24" ry="20" fill="#ffffff" stroke="#2c1a11" stroke-width="2.5"/>
+          <path d="M 30 38 Q 50 24 70 38 L 76 42 L 24 42 Z" fill="#ff85a2" stroke="#2c1a11" stroke-width="2"/>
+          <ellipse cx="40" cy="46" rx="3" ry="4" fill="#2c1a11"/>
+          <ellipse cx="60" cy="46" rx="3" ry="4" fill="#2c1a11"/>
+          <ellipse cx="32" cy="50" rx="3" ry="2" fill="#ffb3c6"/>
+          <ellipse cx="68" cy="50" rx="3" ry="2" fill="#ffb3c6"/>
+          <rect x="22" y="52" width="56" height="30" rx="4" fill="none" stroke="#e74c3c" stroke-width="3"/>
+          <line x1="36" y1="52" x2="36" y2="82" stroke="#e74c3c" stroke-width="2"/>
+          <line x1="50" y1="52" x2="50" y2="82" stroke="#e74c3c" stroke-width="2"/>
+          <line x1="64" y1="52" x2="64" y2="82" stroke="#e74c3c" stroke-width="2"/>
+          <line x1="22" y1="67" x2="78" y2="67" stroke="#e74c3c" stroke-width="2"/>
+          <circle cx="32" cy="88" r="5" fill="#34495e" stroke="#2c1a11" stroke-width="2"/>
+          <circle cx="68" cy="88" r="5" fill="#34495e" stroke="#2c1a11" stroke-width="2"/>
+        </svg>`
+      },
+      {
+        id: 'hachiware_sushi',
+        name: '小八貓壽司盒',
+        svg: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- 小八貓 + 美味壽司便當盒 -->
+          <ellipse cx="50" cy="42" rx="28" ry="24" fill="#ffffff" stroke="#2c1a11" stroke-width="2.8"/>
+          <path d="M 26 32 C 38 30 44 42 50 42 C 56 42 62 30 74 32 C 78 42 78 48 78 48 C 78 48 68 34 50 44 C 32 34 22 48 22 48 Z" fill="#3498db"/>
+          <ellipse cx="40" cy="40" rx="3.5" ry="5" fill="#2c1a11"/>
+          <ellipse cx="60" cy="40" rx="3.5" ry="5" fill="#2c1a11"/>
+          <circle cx="38.5" cy="38" r="1.5" fill="#ffffff"/>
+          <circle cx="58.5" cy="38" r="1.5" fill="#ffffff"/>
+          <path d="M 45 48 Q 50 53 55 48 Z" fill="#e74c3c" stroke="#2c1a11" stroke-width="1.8"/>
+          <rect x="20" y="58" width="60" height="28" rx="5" fill="#2c3e50" stroke="#2c1a11" stroke-width="2.5"/>
+          <rect x="26" y="64" width="14" height="16" rx="3" fill="#e74c3c" stroke="#2c1a11" stroke-width="1.5"/>
+          <rect x="43" y="64" width="14" height="16" rx="3" fill="#f1c40f" stroke="#2c1a11" stroke-width="1.5"/>
+          <rect x="60" y="64" width="14" height="16" rx="3" fill="#2ecc71" stroke="#2c1a11" stroke-width="1.5"/>
+        </svg>`
+      }
+    ];
+
+    // 關卡倒數時間配置 (LEVEL 1 ~ 10)
+    const LEVEL_CONFIGS = {
+      1: 90,
+      2: 80,
+      3: 70,
+      4: 60,
+      5: 50,
+      6: 45,
+      7: 40,
+      8: 35,
+      9: 30,
+      10: 25
+    };
+
+    // ==========================================================================
+    // 3. 遊戲狀態管理 (GameState)
+    // ==========================================================================
+    const GameState = {
+      currentLevel: 1,
+      maxLevel: 10,
+      totalPairs: 8,
+      matchedPairs: 0,
+      timeRemaining: 90,
+      maxTime: 90,
+      timerInterval: null,
+      previewInterval: null,
+      flippedCards: [],
+      isLocked: false,
+      isPlaying: false
+    };
+
+    // DOM 元素引用
+    const boardContainer = document.getElementById('boardContainer');
+    const levelDisplay = document.getElementById('levelDisplay');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const pairsDisplay = document.getElementById('pairsDisplay');
+    const timerBar = document.getElementById('timerBar');
+    const previewBanner = document.getElementById('previewBanner');
+    const previewCountdown = document.getElementById('previewCountdown');
+
+    const startModal = document.getElementById('startModal');
+    const winModal = document.getElementById('winModal');
+    const loseModal = document.getElementById('loseModal');
+    const winDesc = document.getElementById('winDesc');
+
+    const startBtn = document.getElementById('startBtn');
+    const nextLevelBtn = document.getElementById('nextLevelBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    // ==========================================================================
+    // 4. 動態灰塵粒子生成器
+    // ==========================================================================
+    function createDustParticles() {
+      const container = document.getElementById('dustContainer');
+      const particleCount = 16;
+
+      for (let i = 0; i < particleCount; i++) {
+        const dust = document.createElement('div');
+        dust.className = 'dust-particle';
+        const size = Math.random() * 6 + 3;
+        dust.style.width = `${size}px`;
+        dust.style.height = `${size}px`;
+        dust.style.left = `${Math.random() * 100}%`;
+        dust.style.bottom = `-20px`;
+        dust.style.animationDuration = `${Math.random() * 6 + 5}s`;
+        dust.style.animationDelay = `${Math.random() * 4}s`;
+        container.appendChild(dust);
+      }
+    }
+
+    // ==========================================================================
+    // 5. 洗牌與牌面繪製邏輯
+    // ==========================================================================
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function generateDeck() {
+      const deckData = [...ARCHAEOLOGY_DECK, ...ARCHAEOLOGY_DECK];
+      return shuffle(deckData);
+    }
+
+    function renderBoard() {
+      boardContainer.innerHTML = '';
+      const deck = generateDeck();
+
+      deck.forEach((cardData, index) => {
+        const cardElem = document.createElement('div');
+        cardElem.className = 'card';
+        cardElem.dataset.id = cardData.id;
+        cardElem.dataset.index = index;
+
+        cardElem.innerHTML = `
+          <div class="card-inner">
+            <div class="card-back">
+              <span class="card-back-icon">🗝️</span>
+              <span class="card-back-text">古物寶藏</span>
+            </div>
+            <div class="card-front">
+              <div class="card-svg-wrapper">${cardData.svg}</div>
+              <span class="card-name">${cardData.name}</span>
+            </div>
+          </div>
+        `;
+
+        cardElem.addEventListener('click', () => handleCardClick(cardElem));
+        boardContainer.appendChild(cardElem);
+      });
+    }
+
+    // ==========================================================================
+    // 6. 關卡與流程控制
+    // ==========================================================================
+    function startLevel(level) {
+      GameState.currentLevel = level;
+      GameState.maxTime = LEVEL_CONFIGS[level] || 25;
+      GameState.timeRemaining = GameState.maxTime;
+      GameState.matchedPairs = 0;
+      GameState.flippedCards = [];
+      GameState.isLocked = true;
+      GameState.isPlaying = false;
+
+      levelDisplay.textContent = `LEVEL ${level}`;
+      timerDisplay.textContent = `${GameState.timeRemaining} 秒`;
+      pairsDisplay.textContent = `0 / ${GameState.totalPairs}`;
+      timerBar.style.width = '100%';
+
+      renderBoard();
+      startPreviewTimer();
+    }
+
+    function startPreviewTimer() {
+      let previewTime = 3;
+      previewBanner.style.display = 'block';
+      previewCountdown.textContent = previewTime;
+
+      const allCards = document.querySelectorAll('.card');
+      allCards.forEach(card => card.classList.add('flipped'));
+
+      GameState.previewInterval = setInterval(() => {
+        previewTime--;
+        previewCountdown.textContent = previewTime;
+
+        if (previewTime <= 0) {
+          clearInterval(GameState.previewInterval);
+          previewBanner.style.display = 'none';
+
+          allCards.forEach(card => card.classList.remove('flipped'));
+          GameState.isLocked = false;
+          GameState.isPlaying = true;
+
+          startCountdown();
+        }
+      }, 1000);
+    }
+
+    function startCountdown() {
+      clearInterval(GameState.timerInterval);
+
+      GameState.timerInterval = setInterval(() => {
+        if (!GameState.isPlaying) return;
+
+        GameState.timeRemaining--;
+        timerDisplay.textContent = `${GameState.timeRemaining} 秒`;
+
+        const percentage = (GameState.timeRemaining / GameState.maxTime) * 100;
+        timerBar.style.width = `${Math.max(0, percentage)}%`;
+
+        if (GameState.timeRemaining <= 0) {
+          handleGameOver(false);
+        }
+      }, 1000);
+    }
+
+    // ==========================================================================
+    // 7. 翻牌與配對機制
+    // ==========================================================================
+    function handleCardClick(cardElem) {
+      if (GameState.isLocked || !GameState.isPlaying) return;
+      if (cardElem.classList.contains('flipped') || cardElem.classList.contains('matched')) return;
+
+      SoundSystem.playSound('click');
+
+      cardElem.classList.add('flipped');
+      GameState.flippedCards.push(cardElem);
+
+      if (GameState.flippedCards.length === 2) {
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      GameState.isLocked = true;
+      const [card1, card2] = GameState.flippedCards;
+      const isMatch = card1.dataset.id === card2.dataset.id;
+
+      if (isMatch) {
+        setTimeout(() => {
+          SoundSystem.playSound('match');
+          card1.classList.add('matched');
+          card2.classList.add('matched');
+
+          GameState.flippedCards = [];
+          GameState.matchedPairs++;
+          pairsDisplay.textContent = `${GameState.matchedPairs} / ${GameState.totalPairs}`;
+
+          GameState.isLocked = false;
+
+          if (GameState.matchedPairs === GameState.totalPairs) {
+            handleGameOver(true);
+          }
+        }, 300);
+      } else {
+        setTimeout(() => {
+          SoundSystem.playSound('mismatch');
+          card1.classList.add('shake');
+          card2.classList.add('shake');
+        }, 300);
+
+        setTimeout(() => {
+          card1.classList.remove('flipped', 'shake');
+          card2.classList.remove('flipped', 'shake');
+          GameState.flippedCards = [];
+          GameState.isLocked = false;
+        }, 800);
+      }
+    }
+
+    // ==========================================================================
+    // 8. 勝負判定與 Modal 切換
+    // ==========================================================================
+    function handleGameOver(isWin) {
+      GameState.isPlaying = false;
+      clearInterval(GameState.timerInterval);
+
+      if (isWin) {
+        SoundSystem.playSound('victory');
+        setTimeout(() => {
+          if (GameState.currentLevel < GameState.maxLevel) {
+            winDesc.innerHTML = `✨ 發現古文明寶物！<br>吉伊卡哇找到失落文明寶藏！<br>準備挑戰 LEVEL ${GameState.currentLevel + 1}`;
+            nextLevelBtn.textContent = '下一關 ▶';
+          } else {
+            winDesc.innerHTML = `🏆 太厲害了！你已成功通關全部 10 個古文明考古關卡！<br>探險隊順利收集所有歷史古物！`;
+            nextLevelBtn.textContent = '重新挑戰 LEVEL 1';
+          }
+          winModal.classList.remove('hidden');
+        }, 500);
+      } else {
+        SoundSystem.playSound('timeout');
+        loseModal.classList.remove('hidden');
+      }
+    }
+
+    // ==========================================================================
+    // 9. 事件綁定與初始化
+    // ==========================================================================
+    startBtn.addEventListener('click', () => {
+      SoundSystem.playSound('click');
+      startModal.classList.add('hidden');
+      startLevel(1);
+    });
+
+    nextLevelBtn.addEventListener('click', () => {
+      SoundSystem.playSound('click');
+      winModal.classList.add('hidden');
+      if (GameState.currentLevel < GameState.maxLevel) {
+        startLevel(GameState.currentLevel + 1);
+      } else {
+        startLevel(1);
+      }
+    });
+
+    restartBtn.addEventListener('click', () => {
+      SoundSystem.playSound('click');
+      loseModal.classList.add('hidden');
+      startLevel(GameState.currentLevel);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      createDustParticles();
+    });
+  </script>
+</body>
+</html>

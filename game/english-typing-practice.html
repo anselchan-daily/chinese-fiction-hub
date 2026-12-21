@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英文鍵盤指法練習 | English Typing Adventure</title>
+    <!-- 引入圓潤可愛的 Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* ========== 基礎變數與十指顏色配置 ========== */
+        :root {
+            /* 主題色系：海洋、天空、薄荷綠、淡黃色、粉色 */
+            --bg-sky: #E3F4FC;
+            --bg-ocean: #D0EEFA;
+            --card-bg: #FFFFFF;
+            --text-main: #2D4356;
+            --text-muted: #647D92;
+            --accent-blue: #4EA8DE;
+            --accent-mint: #52C4B0;
+            --accent-yellow: #FFD166;
+            --accent-pink: #FF8FAB;
+            --accent-coral: #FF6B6B;
+            --shadow-soft: 0 8px 24px rgba(45, 67, 86, 0.08);
+            --shadow-key: 0 4px 0 rgba(45, 67, 86, 0.16);
+            --radius-lg: 24px;
+            --radius-md: 16px;
+            --radius-sm: 10px;
+
+            /* 左手五指顏色 */
+            --f-lp: #F5A6B8; /* 左手小指：粉紅色 */
+            --f-lr: #F4C66E; /* 左手無名指：黃色 */
+            --f-lm: #7FC7A5; /* 左手中指：薄荷綠 */
+            --f-li: #8CAFF5; /* 左手食指：天空藍 */
+            --f-lt: #B69BE9; /* 左手拇指：薰衣草紫 */
+
+            /* 右手五指顏色 */
+            --f-rt: #72C9D8; /* 右手拇指：青綠色 */
+            --f-ri: #ED91D1; /* 右手食指：亮桃紅 */
+            --f-rm: #EF9A70; /* 右手中指：橘色 */
+            --f-rr: #B2C96C; /* 右手無名指：草綠色 */
+            --f-rp: #9BADD0; /* 右手小指：藍灰色 */
+
+            /* 功能鍵底色 */
+            --key-func: #EBF1F6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+            color: var(--text-main);
+            background: linear-gradient(180deg, #E8F6FD 0%, #D4F0F7 55%, #C8EFE5 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* ========== 童趣背景裝飾（雲朵、星星、海浪） ========== */
+        .bg-decorations {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.78);
+            border-radius: 50px;
+            animation: floatCloud 28s linear infinite;
+        }
+
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: inherit;
+            border-radius: 50%;
+        }
+
+        .cloud-1 { width: 120px; height: 42px; top: 6%; left: -140px; animation-duration: 34s; }
+        .cloud-1::before { width: 52px; height: 52px; top: -26px; left: 18px; }
+        .cloud-1::after { width: 38px; height: 38px; top: -18px; right: 20px; }
+
+        .cloud-2 { width: 150px; height: 50px; top: 18%; left: -180px; animation-duration: 42s; animation-delay: 8s; opacity: 0.7; }
+        .cloud-2::before { width: 65px; height: 65px; top: -32px; left: 24px; }
+        .cloud-2::after { width: 46px; height: 46px; top: -22px; right: 24px; }
+
+        .floating-icon {
+            position: absolute;
+            font-size: 26px;
+            opacity: 0.55;
+            animation: bobbing 4s ease-in-out infinite;
+        }
+
+        .icon-star-1 { top: 8%; right: 6%; animation-delay: 0s; }
+        .icon-dolphin { bottom: 6%; left: 3%; font-size: 38px; animation-delay: 1.2s; }
+        .icon-shell { bottom: 5%; right: 4%; font-size: 28px; animation-delay: 0.6s; }
+        .icon-bubble { top: 45%; left: 1.5%; font-size: 20px; animation-delay: 2s; }
+
+        @keyframes floatCloud {
+            from { transform: translateX(0); }
+            to { transform: translateX(calc(100vw + 260px)); }
+        }
+
+        @keyframes bobbing {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(6deg); }
+        }
+
+        /* ========== 主容器與頁首 ========== */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            max-width: 1380px;
+            margin: 0 auto;
+            padding: 16px 20px 32px;
+        }
+
+        .app-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(8px);
+            padding: 14px 24px;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-soft);
+            margin-bottom: 18px;
+            border: 2px solid #FFFFFF;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-logo {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, #74C7F0, #52C4B0);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            box-shadow: 0 4px 10px rgba(82, 196, 176, 0.35);
+        }
+
+        .brand-text h1 {
+            font-size: 1.45rem;
+            font-weight: 900;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+
+        .brand-text p {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--accent-blue);
+            letter-spacing: 0.5px;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn {
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 700;
+            border-radius: 50px;
+            padding: 10px 18px;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease;
+            user-select: none;
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+        }
+
+        .btn-sound {
+            background: #EEF7FC;
+            color: var(--text-main);
+            border: 2px solid #CDE8F6;
+        }
+
+        .btn-sound.muted {
+            background: #F4F4F6;
+            color: #9AA5B1;
+            border-color: #E2E8F0;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4EA8DE, #52C4B0);
+            color: #FFFFFF;
+            box-shadow: 0 4px 12px rgba(78, 168, 222, 0.35);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(78, 168, 222, 0.45);
+        }
+
+        .btn-secondary {
+            background: #FFF6DC;
+            color: #8F6412;
+            border: 2px solid #F7DF9A;
+        }
+
+        .btn-secondary:hover {
+            background: #FFEFBF;
+        }
+
+        /* ========== 桌面版左右雙欄佈局 ========== */
+        .main-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: var(--radius-lg);
+            padding: 18px 20px;
+            box-shadow: var(--shadow-soft);
+            border: 2px solid #FFFFFF;
+        }
+
+        .left-column {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-width: 0;
+        }
+
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-width: 0;
+        }
+
+        /* ========== 等級選擇列 ========== */
+        .level-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .level-btn {
+            border: 2px solid #E3EEF5;
+            background: #F7FBFE;
+            border-radius: var(--radius-md);
+            padding: 10px 8px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .level-btn .lvl-badge {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 20px;
+            background: #DCEEF9;
+            color: #2D6A9F;
+            margin-bottom: 4px;
+        }
+
+        .level-btn .lvl-title {
+            display: block;
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .level-btn .lvl-desc {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .level-btn:hover {
+            border-color: #9DD1EE;
+            transform: translateY(-2px);
+        }
+
+        .level-btn.active {
+            background: linear-gradient(135deg, #EBF7FF, #E8FBF5);
+            border-color: #52C4B0;
+            box-shadow: 0 4px 12px rgba(82, 196, 176, 0.22);
+        }
+
+        .level-btn.active .lvl-badge {
+            background: #52C4B0;
+            color: #FFFFFF;
+        }
+
+        /* ========== 成績統計列 ========== */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+
+        .stat-pill {
+            background: #F6FBFE;
+            border-radius: var(--radius-md);
+            padding: 8px 10px;
+            text-align: center;
+            border: 1.5px solid #E5F1F8;
+        }
+
+        .stat-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            display: block;
+        }
+
+        .stat-value {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .stat-pill.highlight .stat-value {
+            color: #E07A5F;
+        }
+
+        /* ========== 題目顯示與輸入區 ========== */
+        .practice-stage {
+            text-align: center;
+            position: relative;
+        }
+
+        .stage-top-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .progress-badge {
+            background: #E8F5FC;
+            color: #2B70A3;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        .finger-prompt-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.88rem;
+            font-weight: 800;
+            background: #F4F7FA;
+            border: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+
+        .finger-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+        }
+
+        .target-box {
+            background: linear-gradient(180deg, #F4FBFF 0%, #FFFFFF 100%);
+            border: 3px dashed #B9DFF2;
+            border-radius: 20px;
+            padding: 18px 16px;
+            margin-bottom: 14px;
+            min-height: 108px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.2s ease;
+        }
+
+        .target-box.correct-flash {
+            border-color: #52C4B0;
+            border-style: solid;
+            background: #ECFCF8;
+            animation: popSuccess 0.38s ease;
+        }
+
+        .target-box.error-shake {
+            border-color: #FF8FAB;
+            border-style: solid;
+            background: #FFF2F5;
+            animation: shakeError 0.35s ease;
+        }
+
+        @keyframes popSuccess {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+
+        .target-display {
+            font-size: 2.5rem;
+            font-weight: 800;
+            letter-spacing: 3px;
+            line-height: 1.3;
+            word-break: break-word;
+            color: var(--text-main);
+        }
+
+        .target-display.sentence-mode {
+            font-size: 1.75rem;
+            letter-spacing: 1px;
+        }
+
+        .char-done {
+            color: #2BA88F;
+        }
+
+        .char-current {
+            color: #2D4356;
+            background: #FFEAA7;
+            border-radius: 8px;
+            padding: 0 4px;
+            box-shadow: 0 2px 0 #F4C66E;
+        }
+
+        .char-pending {
+            color: #9BB0C1;
+        }
+
+        .target-hint {
+            margin-top: 6px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .feedback-msg {
+            min-height: 28px;
+            font-size: 1rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            transition: opacity 0.2s ease;
+        }
+
+        .feedback-msg.ok { color: #2BA88F; }
+        .feedback-msg.err { color: #E05A7A; }
+        .feedback-msg.info { color: var(--accent-blue); }
+
+        .input-action-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .typing-input {
+            flex: 1;
+            min-width: 220px;
+            max-width: 480px;
+            padding: 12px 18px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            font-family: inherit;
+            color: var(--text-main);
+            background: #FFFFFF;
+            border: 3px solid #CBE4F3;
+            border-radius: 16px;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .typing-input:focus {
+            border-color: #4EA8DE;
+            box-shadow: 0 0 0 4px rgba(78, 168, 222, 0.18);
+        }
+
+        .typing-input:disabled {
+            background: #F4F7FA;
+            cursor: not-allowed;
+        }
+
+        /* ========== 實際 QWERTY 鍵盤區 ========== */
+        .keyboard-wrapper {
+            overflow-x: auto;
+            padding-bottom: 6px;
+        }
+
+        .keyboard {
+            background: #EBF4F9;
+            padding: 12px;
+            border-radius: 20px;
+            border: 2px solid #D5E8F3;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            min-width: 660px;
+        }
+
+        .kb-row {
+            display: flex;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .key {
+            flex: 1;
+            height: 46px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #263847;
+            background: #FFFFFF;
+            box-shadow: 0 3px 0 rgba(45, 67, 86, 0.18);
+            border: 1.5px solid rgba(255, 255, 255, 0.7);
+            position: relative;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+            user-select: none;
+        }
+
+        .key .sub-label {
+            font-size: 0.62rem;
+            opacity: 0.75;
+            line-height: 1;
+        }
+
+        .key.func {
+            background: var(--key-func);
+            color: #52677A;
+            font-size: 0.76rem;
+        }
+
+        /* 真實鍵盤按鍵比例 */
+        .key.w-125 { flex: 1.25; }
+        .key.w-15 { flex: 1.5; }
+        .key.w-175 { flex: 1.75; }
+        .key.w-2 { flex: 2; }
+        .key.w-225 { flex: 2.25; }
+        .key.w-275 { flex: 2.75; }
+        .key.w-space { flex: 6.2; }
+
+        /* F 與 J 基準鍵凸點標記 */
+        .key.home-key::after {
+            content: '';
+            position: absolute;
+            bottom: 5px;
+            width: 14px;
+            height: 3.5px;
+            border-radius: 4px;
+            background: #263847;
+            opacity: 0.8;
+        }
+
+        /* 十指顏色套用至按鍵 */
+        .key[data-finger="lp"] { background-color: var(--f-lp); }
+        .key[data-finger="lr"] { background-color: var(--f-lr); }
+        .key[data-finger="lm"] { background-color: var(--f-lm); }
+        .key[data-finger="li"] { background-color: var(--f-li); }
+        .key[data-finger="lt"] { background-color: var(--f-lt); }
+        .key[data-finger="rt"] { background-color: var(--f-rt); }
+        .key[data-finger="ri"] { background-color: var(--f-ri); }
+        .key[data-finger="rm"] { background-color: var(--f-rm); }
+        .key[data-finger="rr"] { background-color: var(--f-rr); }
+        .key[data-finger="rp"] { background-color: var(--f-rp); }
+
+        /* 空白鍵雙拇指漸層顯示 */
+        .key.space-key {
+            background: linear-gradient(90deg, var(--f-lt) 0%, var(--f-lt) 49.5%, var(--f-rt) 50.5%, var(--f-rt) 100%);
+            font-size: 0.82rem;
+            color: #263847;
+        }
+
+        /* 目標按鍵亮起效果 */
+        .key.target-active {
+            transform: translateY(-4px) scale(1.06);
+            box-shadow: 0 0 0 4px #FFFFFF, 0 0 18px 4px #FFD166, 0 5px 0 rgba(45, 67, 86, 0.25);
+            z-index: 5;
+            animation: pulseKey 1s ease-in-out infinite;
+        }
+
+        @keyframes pulseKey {
+            0%, 100% { filter: brightness(1.02); }
+            50% { filter: brightness(1.18); }
+        }
+
+        .key.pressed-correct {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(45, 67, 86, 0.2);
+            filter: brightness(1.2);
+        }
+
+        .key.pressed-wrong {
+            background-color: #FF6B6B !important;
+            color: #FFFFFF;
+            transform: translateY(3px);
+        }
+
+        /* ========== 右側：手指指導圖與圖例 ========== */
+        .guide-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .guide-header h2 {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-start-sm {
+            padding: 8px 16px;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+
+        .hands-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            background: #F4FAFD;
+            border-radius: 18px;
+            padding: 12px 10px;
+            border: 1.5px solid #E1EFF7;
+            margin-bottom: 12px;
+        }
+
+        .hand-box {
+            text-align: center;
+        }
+
+        .hand-label {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 4px;
+        }
+
+        .hand-svg {
+            width: 100%;
+            max-width: 170px;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .finger-shape {
+            transition: transform 0.2s ease, filter 0.2s ease;
+            transform-origin: center bottom;
+            stroke: #FFFFFF;
+            stroke-width: 2.5;
+        }
+
+        .finger-shape.active-finger {
+            filter: drop-shadow(0 0 8px #FFD166) brightness(1.08);
+            stroke: #2D4356;
+            stroke-width: 3.5;
+            animation: fingerGlow 0.9s ease-in-out infinite alternate;
+        }
+
+        @keyframes fingerGlow {
+            from { transform: translateY(0); }
+            to { transform: translateY(-4px); }
+        }
+
+        .legend-title {
+            font-size: 0.9rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+            color: var(--text-main);
+        }
+
+        .legend-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: #F8FCFE;
+            padding: 5px 8px;
+            border-radius: 10px;
+            border: 1px solid #E5F0F6;
+        }
+
+        .legend-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 1.5px solid rgba(0, 0, 0, 0.12);
+        }
+
+        .legend-keys {
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            display: block;
+            font-weight: 600;
+        }
+
+        .tip-box {
+            background: #FFF9E6;
+            border: 2px solid #F7E1A0;
+            border-radius: 16px;
+            padding: 12px 14px;
+            font-size: 0.85rem;
+            color: #705514;
+            line-height: 1.55;
+        }
+
+        .tip-box strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.9rem;
+        }
+
+        /* ========== 完成畫面彈窗 ========== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(36, 59, 77, 0.55);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 16px;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #FFFFFF;
+            border-radius: 28px;
+            padding: 28px 24px;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+            border: 4px solid #FFE8A3;
+            animation: popSuccess 0.35s ease;
+        }
+
+        .modal-stars {
+            font-size: 2.8rem;
+            margin: 10px 0;
+            letter-spacing: 6px;
+        }
+
+        .modal-title {
+            font-size: 1.7rem;
+            font-weight: 900;
+            color: var(--text-main);
+        }
+
+        .modal-subtitle {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 16px;
+        }
+
+        .modal-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .modal-stat-item {
+            background: #F4FAFD;
+            border-radius: 16px;
+            padding: 10px;
+        }
+
+        .modal-stat-item .label {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+
+        .modal-stat-item .val {
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: var(--accent-blue);
+        }
+
+        .modal-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        /* ========== RWD 響應式設計 ========== */
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .app-container {
+                padding: 10px 10px 24px;
+            }
+
+            .app-header {
+                padding: 12px 14px;
+            }
+
+            .brand-text h1 {
+                font-size: 1.18rem;
+            }
+
+            .level-tabs {
+                display: flex;
+                overflow-x: auto;
+                padding-bottom: 4px;
+            }
+
+            .level-btn {
+                min-width: 125px;
+                flex-shrink: 0;
+            }
+
+            .stats-bar {
+                grid-template-columns: repeat(3, 1fr);
+            }
+
+            .target-display {
+                font-size: 1.9rem;
+            }
+
+            .target-display.sentence-mode {
+                font-size: 1.35rem;
+            }
+
+            .legend-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 童趣背景裝飾 -->
+    <div class="bg-decorations" aria-hidden="true">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <div class="floating-icon icon-star-1">⭐</div>
+        <div class="floating-icon icon-dolphin">🐬</div>
+        <div class="floating-icon icon-shell">🐚</div>
+        <div class="floating-icon icon-bubble">🫧</div>
+    </div>
+
+    <div class="app-container">
+        <!-- 頁首 -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">⌨️</div>
+                <div class="brand-text">
+                    <h1>英文鍵盤指法練習</h1>
+                    <p>English Typing Adventure</p>
+                </div>
+            </div>
+            <div class="header-controls">
+                <button id="soundToggleBtn" class="btn btn-sound" type="button" aria-label="切換音效">
+                    <span id="soundIcon">🔊</span>
+                    <span id="soundLabel">音效：開啟</span>
+                </button>
+                <button id="resetLevelBtn" class="btn btn-secondary" type="button">
+                    🔄 重新開始
+                </button>
+            </div>
+        </header>
+
+        <!-- 主要雙欄區域 -->
+        <main class="main-grid">
+            <!-- 左側欄：等級選擇、題目、輸入、統計、鍵盤 -->
+            <section class="left-column">
+                <!-- 四個練習等級 -->
+                <div class="card">
+                    <div class="level-tabs" role="tablist" aria-label="選擇練習等級">
+                        <button class="level-btn active" data-level="1" type="button">
+                            <span class="lvl-badge">LEVEL 1</span>
+                            <span class="lvl-title">初學者</span>
+                            <span class="lvl-desc">基準鍵與基本指法</span>
+                        </button>
+                        <button class="level-btn" data-level="2" type="button">
+                            <span class="lvl-badge">LEVEL 2</span>
+                            <span class="lvl-title">基礎</span>
+                            <span class="lvl-desc">熟悉 A～Z 字母位置</span>
+                        </button>
+                        <button class="level-btn" data-level="3" type="button">
+                            <span class="lvl-badge">LEVEL 3</span>
+                            <span class="lvl-title">中級</span>
+                            <span class="lvl-desc">英文單字練習</span>
+                        </button>
+                        <button class="level-btn" data-level="4" type="button">
+                            <span class="lvl-badge">LEVEL 4</span>
+                            <span class="lvl-title">高級</span>
+                            <span class="lvl-desc">英文句子與速度</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 成績統計 -->
+                <div class="stats-bar">
+                    <div class="stat-pill">
+                        <span class="stat-label">答對題數</span>
+                        <span class="stat-value" id="statCorrect">0</span>
+                    </div>
+                    <div class="stat-pill">
+                        <span class="stat-label">錯誤次數</span>
+                        <span class="stat-value" id="statErrors">0</span>
+                    </div>
+                    <div class="stat-pill">
+                        <span class="stat-label">正確率</span>
+                        <span class="stat-value" id="statAccuracy">100%</span>
+                    </div>
+                    <div class="stat-pill highlight">
+                        <span class="stat-label">連續答對</span>
+                        <span class="stat-value" id="statStreak">0 🔥</span>
+                    </div>
+                    <div class="stat-pill">
+                        <span class="stat-label">速度 (WPM)</span>
+                        <span class="stat-value" id="statWpm">0</span>
+                    </div>
+                </div>
+
+                <!-- 題目顯示與輸入區 -->
+                <div class="card practice-stage">
+                    <div class="stage-top-meta">
+                        <span class="progress-badge" id="progressBadge">第 1 / 12 題</span>
+                        <span class="finger-prompt-pill" id="fingerPromptPill">
+                            <span class="finger-dot" id="promptFingerDot" style="background: var(--f-li);"></span>
+                            <span id="promptFingerText">請點擊「開始練習」或直接輸入</span>
+                        </span>
+                    </div>
+
+                    <div class="target-box" id="targetBox">
+                        <div class="target-display" id="targetDisplay">準備好了嗎？</div>
+                        <div class="target-hint" id="targetHint">按下「開始練習」即可開始挑戰！</div>
+                    </div>
+
+                    <div class="feedback-msg info" id="feedbackMsg">支援實體鍵盤直接輸入，答對自動亮起下一題喔！</div>
+
+                    <div class="input-action-row">
+                        <input
+                            type="text"
+                            id="typingInput"
+                            class="typing-input"
+                            placeholder="請在這裡輸入..."
+                            autocomplete="off"
+                            autocapitalize="off"
+                            spellcheck="false"
+                        >
+                        <button id="checkBtn" class="btn btn-primary" type="button">✅ 確認</button>
+                        <button id="nextBtn" class="btn btn-secondary" type="button" style="display: none;">下一題 ➡️</button>
+                    </div>
+                </div>
+
+                <!-- 實體比例 QWERTY 鍵盤 -->
+                <div class="card">
+                    <div class="keyboard-wrapper">
+                        <div class="keyboard" id="virtualKeyboard" aria-label="英文鍵盤指法提示">
+                            <!-- 由 JavaScript 動態生成完整 QWERTY 鍵盤 -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 右側欄：手指指導圖、開始按鈕、圖例與小提醒 -->
+            <aside class="right-column">
+                <div class="card">
+                    <!-- 特別要求：「開始練習」按鈕放在「手指指導」標題右側 -->
+                    <div class="guide-header">
+                        <h2>🖐️ 手指指導</h2>
+                        <button id="startPracticeBtn" class="btn btn-primary btn-start-sm" type="button">
+                            ▶ 開始練習
+                        </button>
+                    </div>
+
+                    <!-- 左右手掌 SVG 視覺示意圖 -->
+                    <div class="hands-container">
+                        <!-- 左手 -->
+                        <div class="hand-box">
+                            <div class="hand-label">左手 (Left)</div>
+                            <svg class="hand-svg" viewBox="0 0 180 175" xmlns="http://www.w3.org/2000/svg" aria-label="左手手指指導圖">
+                                <!-- 手掌 -->
+                                <rect x="34" y="84" width="106" height="72" rx="34" fill="#FDECE6" stroke="#E5C8BE" stroke-width="2.5"/>
+                                <!-- 左小指 lp -->
+                                <rect id="finger-lp" class="finger-shape" x="28" y="42" width="22" height="58" rx="11" fill="#F5A6B8"/>
+                                <!-- 左無名指 lr -->
+                                <rect id="finger-lr" class="finger-shape" x="54" y="20" width="23" height="76" rx="11.5" fill="#F4C66E"/>
+                                <!-- 左中指 lm -->
+                                <rect id="finger-lm" class="finger-shape" x="81" y="10" width="24" height="84" rx="12" fill="#7FC7A5"/>
+                                <!-- 左食指 li -->
+                                <rect id="finger-li" class="finger-shape" x="109" y="22" width="24" height="74" rx="12" fill="#8CAFF5"/>
+                                <!-- 左拇指 lt -->
+                                <rect id="finger-lt" class="finger-shape" x="134" y="88" width="24" height="50" rx="12" fill="#B69BE9" transform="rotate(28 146 112)"/>
+                                <!-- 小文字標籤 -->
+                                <text x="39" y="75" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">小</text>
+                                <text x="65" y="60" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">無</text>
+                                <text x="93" y="54" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">中</text>
+                                <text x="121" y="62" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">食</text>
+                                <text x="148" y="118" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">拇</text>
+                            </svg>
+                        </div>
+
+                        <!-- 右手 -->
+                        <div class="hand-box">
+                            <div class="hand-label">右手 (Right)</div>
+                            <svg class="hand-svg" viewBox="0 0 180 175" xmlns="http://www.w3.org/2000/svg" aria-label="右手手指指導圖">
+                                <!-- 手掌 -->
+                                <rect x="40" y="84" width="106" height="72" rx="34" fill="#FDECE6" stroke="#E5C8BE" stroke-width="2.5"/>
+                                <!-- 右拇指 rt -->
+                                <rect id="finger-rt" class="finger-shape" x="22" y="88" width="24" height="50" rx="12" fill="#72C9D8" transform="rotate(-28 34 112)"/>
+                                <!-- 右食指 ri -->
+                                <rect id="finger-ri" class="finger-shape" x="47" y="22" width="24" height="74" rx="12" fill="#ED91D1"/>
+                                <!-- 右中指 rm -->
+                                <rect id="finger-rm" class="finger-shape" x="75" y="10" width="24" height="84" rx="12" fill="#EF9A70"/>
+                                <!-- 右無名指 rr -->
+                                <rect id="finger-rr" class="finger-shape" x="103" y="20" width="23" height="76" rx="11.5" fill="#B2C96C"/>
+                                <!-- 右小指 rp -->
+                                <rect id="finger-rp" class="finger-shape" x="130" y="42" width="22" height="58" rx="11" fill="#9BADD0"/>
+                                <!-- 小文字標籤 -->
+                                <text x="32" y="118" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">拇</text>
+                                <text x="59" y="62" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">食</text>
+                                <text x="87" y="54" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">中</text>
+                                <text x="114" y="60" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">無</text>
+                                <text x="141" y="75" font-size="10" font-weight="800" fill="#2D4356" text-anchor="middle">小</text>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- 十指顏色圖例 -->
+                    <div class="legend-title">🎨 十指顏色對照表</div>
+                    <div class="legend-grid">
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-lp);"></span>
+                            <div>左手小指<span class="legend-keys">1 Q A Z</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-rt);"></span>
+                            <div>右手拇指<span class="legend-keys">Space (空白鍵)</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-lr);"></span>
+                            <div>左手無名指<span class="legend-keys">2 W S X</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-ri);"></span>
+                            <div>右手食指<span class="legend-keys">6 7 Y U H J N M</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-lm);"></span>
+                            <div>左手中指<span class="legend-keys">3 E D C</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-rm);"></span>
+                            <div>右手中指<span class="legend-keys">8 I K ,</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-li);"></span>
+                            <div>左手食指<span class="legend-keys">4 5 R T F G V B</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-rr);"></span>
+                            <div>右手無名指<span class="legend-keys">9 O L .</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-lt);"></span>
+                            <div>左手拇指<span class="legend-keys">Space (空白鍵)</span></div>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-swatch" style="background: var(--f-rp);"></span>
+                            <div>右手小指<span class="legend-keys">0 - = P ; /</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 練習小提醒 -->
+                <div class="tip-box">
+                    <strong>💡 海洋小海豚提醒你：</strong>
+                    左手食指輕放在有凸點的 <b>F</b> 鍵，右手食指輕放在有凸點的 <b>J</b> 鍵上，這是我們的「基準鍵」！
+                    眼睛看著螢幕，依照亮起的顏色用對應的手指輕輕按下，你會越來越快喔！
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- 過關完成彈窗 -->
+    <div class="modal-overlay" id="completeModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-card">
+            <div style="font-size: 2.5rem;">🎉🐬🎉</div>
+            <h2 class="modal-title" id="modalTitle">恭喜完成！</h2>
+            <p class="modal-subtitle" id="modalSubtitle">你完成了 LEVEL 1 初學者挑戰！</p>
+            <div class="modal-stars" id="modalStars">⭐⭐⭐</div>
+            <div class="modal-stats">
+                <div class="modal-stat-item">
+                    <div class="label">本次答對題數</div>
+                    <div class="val" id="modalCorrect">0 / 0</div>
+                </div>
+                <div class="modal-stat-item">
+                    <div class="label">正確率</div>
+                    <div class="val" id="modalAccuracy">100%</div>
+                </div>
+                <div class="modal-stat-item" id="modalWpmBox">
+                    <div class="label">打字速度 (WPM)</div>
+                    <div class="val" id="modalWpm">0</div>
+                </div>
+                <div class="modal-stat-item">
+                    <div class="label">錯誤次數</div>
+                    <div class="val" id="modalErrors">0</div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button id="playAgainBtn" class="btn btn-secondary" type="button">🔄 再玩一次</button>
+                <button id="nextLevelBtn" class="btn btn-primary" type="button">挑戰下一個等級 🚀</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ========== 1. 十指資訊與按鍵對應表 ========== */
+        const FINGER_INFO = {
+            lp: { name: '左手小指', color: '#F5A6B8' },
+            lr: { name: '左手無名指', color: '#F4C66E' },
+            lm: { name: '左手中指', color: '#7FC7A5' },
+            li: { name: '左手食指', color: '#8CAFF5' },
+            lt: { name: '左手拇指', color: '#B69BE9' },
+            rt: { name: '右手拇指', color: '#72C9D8' },
+            ri: { name: '右手食指', color: '#ED91D1' },
+            rm: { name: '右手中指', color: '#EF9A70' },
+            rr: { name: '右手無名指', color: '#B2C96C' },
+            rp: { name: '右手小指', color: '#9BADD0' }
+        };
+
+        // 字元對應手指
+        const CHAR_TO_FINGER = {
+            // 第一排數字
+            '1': 'lp', '2': 'lr', '3': 'lm', '4': 'li', '5': 'li',
+            '6': 'ri', '7': 'ri', '8': 'rm', '9': 'rr', '0': 'rp',
+            '-': 'rp', '=': 'rp',
+            // 第二排
+            'q': 'lp', 'w': 'lr', 'e': 'lm', 'r': 'li', 't': 'li',
+            'y': 'ri', 'u': 'ri', 'i': 'rm', 'o': 'rr', 'p': 'rp',
+            // 第三排
+            'a': 'lp', 's': 'lr', 'd': 'lm', 'f': 'li', 'g': 'li',
+            'h': 'ri', 'j': 'ri', 'k': 'rm', 'l': 'rr', ';': 'rp',
+            // 第四排
+            'z': 'lp', 'x': 'lr', 'c': 'lm', 'v': 'li', 'b': 'li',
+            'n': 'ri', 'm': 'ri', ',': 'rm', '.': 'rr', '/': 'rp',
+            // 空白鍵
+            ' ': 'rt'
+        };
+
+        // 完整 QWERTY 鍵盤佈局
+        const KEYBOARD_ROWS = [
+            [
+                { label: '1', key: '1', finger: 'lp' },
+                { label: '2', key: '2', finger: 'lr' },
+                { label: '3', key: '3', finger: 'lm' },
+                { label: '4', key: '4', finger: 'li' },
+                { label: '5', key: '5', finger: 'li' },
+                { label: '6', key: '6', finger: 'ri' },
+                { label: '7', key: '7', finger: 'ri' },
+                { label: '8', key: '8', finger: 'rm' },
+                { label: '9', key: '9', finger: 'rr' },
+                { label: '0', key: '0', finger: 'rp' },
+                { label: '-', key: '-', finger: 'rp' },
+                { label: '=', key: '=', finger: 'rp' },
+                { label: 'Backspace', key: 'backspace', func: true, width: 'w-175' }
+            ],
+            [
+                { label: 'Tab', key: 'tab', func: true, width: 'w-15' },
+                { label: 'Q', key: 'q', finger: 'lp' },
+                { label: 'W', key: 'w', finger: 'lr' },
+                { label: 'E', key: 'e', finger: 'lm' },
+                { label: 'R', key: 'r', finger: 'li' },
+                { label: 'T', key: 't', finger: 'li' },
+                { label: 'Y', key: 'y', finger: 'ri' },
+                { label: 'U', key: 'u', finger: 'ri' },
+                { label: 'I', key: 'i', finger: 'rm' },
+                { label: 'O', key: 'o', finger: 'rr' },
+                { label: 'P', key: 'p', finger: 'rp' },
+                { label: 'Enter', key: 'enter', func: true, width: 'w-15' }
+            ],
+            [
+                { label: 'Caps', key: 'capslock', func: true, width: 'w-175' },
+                { label: 'A', key: 'a', finger: 'lp' },
+                { label: 'S', key: 's', finger: 'lr' },
+                { label: 'D', key: 'd', finger: 'lm' },
+                { label: 'F', key: 'f', finger: 'li', home: true },
+                { label: 'G', key: 'g', finger: 'li' },
+                { label: 'H', key: 'h', finger: 'ri' },
+                { label: 'J', key: 'j', finger: 'ri', home: true },
+                { label: 'K', key: 'k', finger: 'rm' },
+                { label: 'L', key: 'l', finger: 'rr' },
+                { label: ';', key: ';', finger: 'rp' },
+                { label: 'Shift', key: 'shift', func: true, width: 'w-175' }
+            ],
+            [
+                { label: 'Shift', key: 'shift', func: true, width: 'w-225' },
+                { label: 'Z', key: 'z', finger: 'lp' },
+                { label: 'X', key: 'x', finger: 'lr' },
+                { label: 'C', key: 'c', finger: 'lm' },
+                { label: 'V', key: 'v', finger: 'li' },
+                { label: 'B', key: 'b', finger: 'li' },
+                { label: 'N', key: 'n', finger: 'ri' },
+                { label: 'M', key: 'm', finger: 'ri' },
+                { label: ',', key: ',', finger: 'rm' },
+                { label: '.', key: '.', finger: 'rr' },
+                { label: '/', key: '/', finger: 'rp' },
+                { label: 'Shift', key: 'shift', func: true, width: 'w-225' }
+            ],
+            [
+                { label: 'Space (空白鍵)', key: ' ', space: true, width: 'w-space' }
+            ]
+        ];
+
+        /* ========== 2. 四個等級的題庫（每級至少 10 題） ========== */
+        const LEVEL_DATA = {
+            1: {
+                name: 'LEVEL 1 初學者',
+                showWpm: false,
+                questions: [
+                    { text: 'F', hint: '左手食指放在基準鍵 F 上' },
+                    { text: 'J', hint: '右手食指放在基準鍵 J 上' },
+                    { text: 'A', hint: '左手小指按 A' },
+                    { text: 'S', hint: '左手無名指按 S' },
+                    { text: 'D', hint: '左手中指按 D' },
+                    { text: 'F', hint: '左手食指按 F' },
+                    { text: 'J', hint: '右手食指按 J' },
+                    { text: 'K', hint: '右手中指按 K' },
+                    { text: 'L', hint: '右手無名指按 L' },
+                    { text: ';', hint: '右手小指按分號 ;' },
+                    { text: 'ASDF', hint: '練習左手四根手指連續按鍵' },
+                    { text: 'JKL;', hint: '練習右手四根手指連續按鍵' }
+                ]
+            },
+            2: {
+                name: 'LEVEL 2 基礎',
+                showWpm: false,
+                questions: [
+                    { text: 'Q', hint: '左手小指往上按 Q' },
+                    { text: 'W', hint: '左手無名指往上按 W' },
+                    { text: 'E', hint: '左手中指往上按 E' },
+                    { text: 'R', hint: '左手食指往上按 R' },
+                    { text: 'T', hint: '左手食指伸向右上方按 T' },
+                    { text: 'Y', hint: '右手食指伸向左上方按 Y' },
+                    { text: 'U', hint: '右手食指往上按 U' },
+                    { text: 'I', hint: '右手中指往上按 I' },
+                    { text: 'O', hint: '右手無名指往上按 O' },
+                    { text: 'P', hint: '右手小指往上按 P' },
+                    { text: 'Z', hint: '左手小指往下按 Z' },
+                    { text: 'M', hint: '右手食指往下按 M' }
+                ]
+            },
+            3: {
+                name: 'LEVEL 3 中級',
+                showWpm: true,
+                questions: [
+                    { text: 'Cat', hint: '小貓咪 🐱' },
+                    { text: 'Dog', hint: '小狗狗 🐶' },
+                    { text: 'Apple', hint: '蘋果 🍎' },
+                    { text: 'Happy', hint: '開心快樂 😊' },
+                    { text: 'School', hint: '學校 🏫' },
+                    { text: 'Family', hint: '家人 👨‍👩‍👧‍👦' },
+                    { text: 'Friend', hint: '好朋友 🤝' },
+                    { text: 'Ocean', hint: '大海 🌊' },
+                    { text: 'Flower', hint: '花朵 🌸' },
+                    { text: 'Rainbow', hint: '彩虹 🌈' }
+                ]
+            },
+            4: {
+                name: 'LEVEL 4 高級',
+                showWpm: true,
+                questions: [
+                    { text: 'I love English.', hint: '我愛英文！（記得輸入句點與空白）' },
+                    { text: 'I can type fast.', hint: '我可以打很快！' },
+                    { text: 'Practice makes perfect.', hint: '熟能生巧！' },
+                    { text: 'You are amazing.', hint: '你超棒的！' },
+                    { text: 'Have a nice day.', hint: '祝你有美好的一天！' },
+                    { text: 'Learning is fun.', hint: '學習真有趣！' },
+                    { text: 'Keep up the good work.', hint: '繼續保持好表現！' },
+                    { text: 'Never give up.', hint: '永不放棄！' },
+                    { text: 'I like blue ocean.', hint: '我喜歡藍色的大海！' },
+                    { text: 'Good job my friend.', hint: '做得好，我的朋友！' }
+                ]
+            }
+        };
+
+        /* ========== 3. Web Audio API 音效系統 ========== */
+        class SoundSystem {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                return this.enabled;
+            }
+
+            // 正確輸入：兩個短促、清脆的高音
+            playSuccess() {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const notes = [587.33, 880]; // D5 -> A5
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.08 + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.14);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.16);
+                });
+            }
+
+            // 錯誤輸入：簡短、柔和的「登」一聲
+            playError() {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(165, now + 0.14);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.18, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            // 過關小樂句
+            playComplete() {
+                if (!this.enabled) return;
+                this.ensureContext();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const chord = [523.25, 659.25, 783.99, 1046.5];
+                chord.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.09);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.09 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.09);
+                    osc.stop(now + i * 0.09 + 0.38);
+                });
+            }
+        }
+
+        const sound = new SoundSystem();
+
+        /* ========== 4. 遊戲狀態管理 ========== */
+        const state = {
+            currentLevel: 1,
+            questions: [],
+            currentIndex: 0,
+            correctCount: 0,
+            errorCount: 0,
+            streak: 0,
+            totalTypedChars: 0,
+            startTime: null,
+            isPlaying: false,
+            questionSolved: false,
+            lastCheckedLen: 0
+        };
+
+        /* ========== 5. DOM 元素快取 ========== */
+        const el = {
+            keyboard: document.getElementById('virtualKeyboard'),
+            levelBtns: document.querySelectorAll('.level-btn'),
+            startBtn: document.getElementById('startPracticeBtn'),
+            resetBtn: document.getElementById('resetLevelBtn'),
+            soundBtn: document.getElementById('soundToggleBtn'),
+            soundIcon: document.getElementById('soundIcon'),
+            soundLabel: document.getElementById('soundLabel'),
+            progressBadge: document.getElementById('progressBadge'),
+            promptFingerDot: document.getElementById('promptFingerDot'),
+            promptFingerText: document.getElementById('promptFingerText'),
+            targetBox: document.getElementById('targetBox'),
+            targetDisplay: document.getElementById('targetDisplay'),
+            targetHint: document.getElementById('targetHint'),
+            feedbackMsg: document.getElementById('feedbackMsg'),
+            typingInput: document.getElementById('typingInput'),
+            checkBtn: document.getElementById('checkBtn'),
+            nextBtn: document.getElementById('nextBtn'),
+            statCorrect: document.getElementById('statCorrect'),
+            statErrors: document.getElementById('statErrors'),
+            statAccuracy: document.getElementById('statAccuracy'),
+            statStreak: document.getElementById('statStreak'),
+            statWpm: document.getElementById('statWpm'),
+            completeModal: document.getElementById('completeModal'),
+            modalSubtitle: document.getElementById('modalSubtitle'),
+            modalStars: document.getElementById('modalStars'),
+            modalCorrect: document.getElementById('modalCorrect'),
+            modalAccuracy: document.getElementById('modalAccuracy'),
+            modalWpmBox: document.getElementById('modalWpmBox'),
+            modalWpm: document.getElementById('modalWpm'),
+            modalErrors: document.getElementById('modalErrors'),
+            playAgainBtn: document.getElementById('playAgainBtn'),
+            nextLevelBtn: document.getElementById('nextLevelBtn')
+        };
+
+        /* ========== 6. 初始化 QWERTY 鍵盤 ========== */
+        function renderKeyboard() {
+            el.keyboard.innerHTML = '';
+            KEYBOARD_ROWS.forEach(row => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'kb-row';
+                row.forEach(k => {
+                    const keyDiv = document.createElement('div');
+                    keyDiv.className = 'key';
+                    if (k.func) keyDiv.classList.add('func');
+                    if (k.width) keyDiv.classList.add(k.width);
+                    if (k.home) keyDiv.classList.add('home-key');
+                    if (k.space) keyDiv.classList.add('space-key');
+                    if (k.finger) keyDiv.setAttribute('data-finger', k.finger);
+                    keyDiv.setAttribute('data-key', k.key);
+                    keyDiv.textContent = k.label;
+                    rowDiv.appendChild(keyDiv);
+                });
+                el.keyboard.appendChild(rowDiv);
+            });
+        }
+
+        /* ========== 7. 鍵盤與手指亮起提示 ========== */
+        function clearHighlights() {
+            document.querySelectorAll('.key.target-active').forEach(k => k.classList.remove('target-active'));
+            document.querySelectorAll('.finger-shape.active-finger').forEach(f => f.classList.remove('active-finger'));
+        }
+
+        function highlightChar(ch) {
+            clearHighlights();
+            if (!ch) return;
+
+            const lower = ch.toLowerCase();
+            const fingerId = CHAR_TO_FINGER[lower];
+
+            // 亮起鍵盤按鍵
+            const keyEl = document.querySelector(`.key[data-key="${lower === ' ' ? ' ' : CSS.escape(lower)}"]`);
+            if (keyEl) {
+                keyEl.classList.add('target-active');
+            }
+
+            // 亮起左右手 SVG 手指與文字提示
+            if (fingerId && FINGER_INFO[fingerId]) {
+                const fingerEl = document.getElementById(`finger-${fingerId}`);
+                if (fingerEl) fingerEl.classList.add('active-finger');
+
+                // 若是空白鍵，兩根拇指皆可輕按
+                if (lower === ' ') {
+                    const lt = document.getElementById('finger-lt');
+                    if (lt) lt.classList.add('active-finger');
+                }
+
+                const info = FINGER_INFO[fingerId];
+                el.promptFingerDot.style.background = info.color;
+                const displayKey = ch === ' ' ? 'Space 空白鍵' : ch;
+                el.promptFingerText.textContent = `請用「${info.name}」按 ${displayKey}`;
+            } else {
+                el.promptFingerText.textContent = `請輸入：${ch}`;
+            }
+        }
+
+        /* ========== 8. 工具函式：洗牌與 WPM / 正確率 ========== */
+        function shuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function updateStatsUI() {
+            el.statCorrect.textContent = state.correctCount;
+            el.statErrors.textContent = state.errorCount;
+            const totalAttempts = state.correctCount + state.errorCount;
+            const acc = totalAttempts === 0 ? 100 : Math.round((state.correctCount / totalAttempts) * 100);
+            el.statAccuracy.textContent = `${acc}%`;
+            el.statStreak.textContent = `${state.streak} 🔥`;
+
+            let wpm = 0;
+            if (state.startTime && state.totalTypedChars > 0) {
+                const elapsedMin = Math.max((Date.now() - state.startTime) / 60000, 1 / 60);
+                wpm = Math.round((state.totalTypedChars / 5) / elapsedMin);
+            }
+            el.statWpm.textContent = wpm;
+        }
+
+        /* ========== 9. 載入等級與題目 ========== */
+        function loadLevel(levelNum, autoStart = false) {
+            state.currentLevel = Number(levelNum);
+            const data = LEVEL_DATA[state.currentLevel];
+
+            // 中級與高級隨機抽題，初學者與基礎保留循序漸進
+            state.questions = (state.currentLevel >= 3)
+                ? shuffle(data.questions)
+                : [...data.questions];
+
+            state.currentIndex = 0;
+            state.correctCount = 0;
+            state.errorCount = 0;
+            state.streak = 0;
+            state.totalTypedChars = 0;
+            state.startTime = autoStart ? Date.now() : null;
+            state.isPlaying = autoStart;
+            state.questionSolved = false;
+            state.lastCheckedLen = 0;
+
+            el.levelBtns.forEach(btn => {
+                btn.classList.toggle('active', Number(btn.dataset.level) === state.currentLevel);
+            });
+
+            el.completeModal.classList.remove('show');
+            updateStatsUI();
+            renderQuestion();
+
+            if (autoStart) {
+                el.typingInput.focus();
+            }
+        }
+
+        function renderQuestion() {
+            const total = state.questions.length;
+            const q = state.questions[state.currentIndex];
+            el.progressBadge.textContent = `第 ${state.currentIndex + 1} / ${total} 題`;
+
+            el.targetDisplay.classList.toggle('sentence-mode', state.currentLevel === 4);
+            el.targetHint.textContent = q.hint;
+            el.typingInput.value = '';
+            el.typingInput.disabled = false;
+            el.nextBtn.style.display = 'none';
+            el.checkBtn.style.display = 'inline-flex';
+            state.questionSolved = false;
+            state.lastCheckedLen = 0;
+
+            el.targetBox.classList.remove('correct-flash', 'error-shake');
+            renderTargetProgress('');
+            highlightChar(q.text[0]);
+
+            el.feedbackMsg.className = 'feedback-msg info';
+            el.feedbackMsg.textContent = state.isPlaying
+                ? '請看亮起的按鍵與手指提示開始輸入！'
+                : '點擊「開始練習」或直接用鍵盤輸入即可開始！';
+        }
+
+        function renderTargetProgress(typed) {
+            const target = state.questions[state.currentIndex].text;
+            let html = '';
+            for (let i = 0; i < target.length; i++) {
+                const displayChar = target[i] === ' ' ? '&nbsp;' : target[i];
+                if (i < typed.length) {
+                    html += `<span class="char-done">${displayChar}</span>`;
+                } else if (i === typed.length) {
+                    html += `<span class="char-current">${displayChar}</span>`;
+                } else {
+                    html += `<span class="char-pending">${displayChar}</span>`;
+                }
+            }
+            el.targetDisplay.innerHTML = html;
+        }
+
+        /* ========== 10. 檢查使用者輸入 ========== */
+        function handleTypingInput() {
+            if (state.questionSolved) return;
+
+            if (!state.isPlaying) {
+                state.isPlaying = true;
+                state.startTime = Date.now();
+            }
+
+            const target = state.questions[state.currentIndex].text;
+            const val = el.typingInput.value;
+
+            // Level 1 & 2 單字或小字串寬鬆比對大小寫；Level 3 & 4 寬鬆比對首字母
+            const compareTarget = state.currentLevel <= 2 ? target.toLowerCase() : target.toLowerCase();
+            const compareVal = val.toLowerCase();
+
+            // 檢查目前輸入是否為正確前綴
+            if (compareTarget.startsWith(compareVal)) {
+                el.targetBox.classList.remove('error-shake');
+                renderTargetProgress(val);
+
+                if (val.length < target.length) {
+                    highlightChar(target[val.length]);
+                    el.feedbackMsg.className = 'feedback-msg info';
+                    el.feedbackMsg.textContent = '很棒！繼續下一個字！';
+                }
+
+                // 完整答對
+                if (compareVal === compareTarget) {
+                    markQuestionCorrect(target.length);
+                }
+            } else {
+                // 輸入錯誤：播放一次柔和「登」聲並提示再試一次
+                sound.playError();
+                state.errorCount++;
+                state.streak = 0;
+                updateStatsUI();
+
+                el.targetBox.classList.remove('error-shake');
+                void el.targetBox.offsetWidth; // 重新觸發動畫
+                el.targetBox.classList.add('error-shake');
+
+                el.feedbackMsg.className = 'feedback-msg err';
+                el.feedbackMsg.textContent = '再試一次！請確認亮起的按鍵顏色喔！';
+
+                // 幫孩子退回最後一個錯誤字元，方便直接重按
+                el.typingInput.value = val.slice(0, -1);
+                const fixedVal = el.typingInput.value;
+                renderTargetProgress(fixedVal);
+                highlightChar(target[fixedVal.length]);
+            }
+        }
+
+        function markQuestionCorrect(charCount) {
+            state.questionSolved = true;
+            state.correctCount++;
+            state.streak++;
+            state.totalTypedChars += charCount;
+            updateStatsUI();
+
+            sound.playSuccess();
+            el.targetBox.classList.add('correct-flash');
+            el.feedbackMsg.className = 'feedback-msg ok';
+            el.feedbackMsg.textContent = '太棒了！答對囉！🎉';
+
+            el.typingInput.disabled = true;
+            el.checkBtn.style.display = 'none';
+            el.nextBtn.style.display = 'inline-flex';
+            clearHighlights();
+
+            // 短暫延遲後自動進入下一題或顯示總結
+            setTimeout(() => {
+                if (state.questionSolved) {
+                    goToNextQuestion();
+                }
+            }, 650);
+        }
+
+        function goToNextQuestion() {
+            if (state.currentIndex + 1 < state.questions.length) {
+                state.currentIndex++;
+                renderQuestion();
+                el.typingInput.focus();
+            } else {
+                showCompleteModal();
+            }
+        }
+
+        /* ========== 11. 顯示過關總結畫面 ========== */
+        function showCompleteModal() {
+            sound.playComplete();
+            const total = state.questions.length;
+            const totalAttempts = state.correctCount + state.errorCount;
+            const acc = totalAttempts === 0 ? 100 : Math.round((state.correctCount / totalAttempts) * 100);
+            const elapsedMin = Math.max((Date.now() - (state.startTime || Date.now())) / 60000, 1 / 60);
+            const wpm = Math.round((state.totalTypedChars / 5) / elapsedMin);
+
+            let stars = '⭐';
+            if (acc >= 90) stars = '⭐⭐⭐';
+            else if (acc >= 75) stars = '⭐⭐';
+
+            el.modalSubtitle.textContent = `你完成了 ${LEVEL_DATA[state.currentLevel].name} 挑戰！`;
+            el.modalStars.textContent = stars;
+            el.modalCorrect.textContent = `${state.correctCount} / ${total}`;
+            el.modalAccuracy.textContent = `${acc}%`;
+            el.modalErrors.textContent = state.errorCount;
+
+            if (LEVEL_DATA[state.currentLevel].showWpm) {
+                el.modalWpmBox.style.display = 'block';
+                el.modalWpm.textContent = wpm;
+            } else {
+                el.modalWpmBox.style.display = 'none';
+            }
+
+            el.nextLevelBtn.style.display = state.currentLevel < 4 ? 'inline-flex' : 'none';
+            el.completeModal.classList.add('show');
+        }
+
+        /* ========== 12. 事件監聽 ========== */
+        el.levelBtns.forEach(btn => {
+            btn.addEventListener('click', () => loadLevel(btn.dataset.level, false));
+        });
+
+        el.startBtn.addEventListener('click', () => {
+            sound.ensureContext();
+            if (!state.isPlaying) {
+                state.isPlaying = true;
+                state.startTime = Date.now();
+            }
+            el.typingInput.focus();
+            el.feedbackMsg.className = 'feedback-msg info';
+            el.feedbackMsg.textContent = '開始練習囉！加油！💪';
+        });
+
+        el.resetBtn.addEventListener('click', () => loadLevel(state.currentLevel, true));
+
+        el.soundBtn.addEventListener('click', () => {
+            const on = sound.toggle();
+            el.soundBtn.classList.toggle('muted', !on);
+            el.soundIcon.textContent = on ? '🔊' : '🔇';
+            el.soundLabel.textContent = on ? '音效：開啟' : '音效：關閉';
+        });
+
+        el.typingInput.addEventListener('input', handleTypingInput);
+
+        el.checkBtn.addEventListener('click', () => {
+            if (!state.questionSolved) {
+                handleTypingInput();
+                el.typingInput.focus();
+            }
+        });
+
+        el.nextBtn.addEventListener('click', goToNextQuestion);
+
+        el.playAgainBtn.addEventListener('click', () => loadLevel(state.currentLevel, true));
+
+        el.nextLevelBtn.addEventListener('click', () => {
+            const next = Math.min(state.currentLevel + 1, 4);
+            loadLevel(next, true);
+        });
+
+        // 實體鍵盤視覺回饋
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            const keyEl = document.querySelector(`.key[data-key="${key === ' ' ? ' ' : CSS.escape(key)}"]`);
+            if (keyEl) {
+                keyEl.classList.add('pressed-correct');
+                setTimeout(() => keyEl.classList.remove('pressed-correct'), 120);
+            }
+        });
+
+        // 啟動遊戲
+        renderKeyboard();
+        loadLevel(1, false);
+    </script>
+</body>
+</html>

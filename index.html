@@ -987,19 +987,53 @@
                 const tag = (video.tag || '').trim();
                 const style = (video.tagStyle || '').trim().toLowerCase();
 
-                if (tag === '中國古風音樂' || tag === 'AI 音樂' || style === 'indigo') {
-                    return 'bg-[#3D344F] text-[#F5EFE9]'; // 暮光深紫配暖杏白
+                // 1. 中國古風音樂 -> 綠色
+                if (tag === '中國古風音樂' || tag === 'AI 音樂' || style === 'green') {
+                    return 'bg-emerald-600 text-white';
                 }
 
-                if (tag === '中國古代漫畫' || tag === 'AI網頁遊戲' || style === 'red') {
-                    return 'bg-[#A64765] text-white'; // 薔薇莓紅配白
-                }
-
+                // 2. 中國古代小說 -> 琥珀色
                 if (tag === '中國古代小說' || style === 'amber') {
-                    return 'bg-[#E8C8BF] text-[#3D344F]'; // 溫柔裸粉配暮光深紫
+                    return 'bg-amber-500 text-slate-900';
                 }
 
-                return 'bg-[#3D344F]/90 text-white';
+                // 3. 中國古代漫畫 -> 水藍色
+                if (tag === '中國古代漫畫' || style === 'sky' || style === 'blue' || style === 'cyan') {
+                    return 'bg-sky-400 text-slate-900';
+                }
+
+                // 4. AI網頁遊戲 -> 黃色
+                if (tag === 'AI網頁遊戲' || style === 'yellow') {
+                    return 'bg-yellow-300 text-slate-900';
+                }
+
+                // 5. IPAS AI考試系統 -> 紫色 (忽略大小寫)
+                if (tag.toLowerCase().includes('ipas') || style === 'purple') {
+                    return 'bg-purple-600 text-white';
+                }
+
+                // 6. 語言學習 -> 橙橘色
+                if (tag === '語言學習' || style === 'orange') {
+                    return 'bg-orange-500 text-white';
+                }
+
+                // 7. 打字練習 -> 粉紅色
+                if (tag === '打字練習' || style === 'pink') {
+                    return 'bg-pink-500 text-white';
+                }
+
+                // 8. 企業系統 -> 咖啡色
+                if (tag === '企業系統' || style === 'brown') {
+                    return 'bg-[#6F4E37] text-white';
+                }
+
+                // 9. 台灣美食地圖 -> 靛色
+                if (tag === '台灣美食地圖' || style === 'indigo') {
+                    return 'bg-indigo-600 text-white';
+                }
+
+                // 預設顏色（若未來有新增未定義的分類）
+                return 'bg-slate-700 text-white';
             }
 
             // 1. 渲染左側「系列主題」分類選單

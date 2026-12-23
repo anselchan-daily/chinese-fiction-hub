@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Line 貼圖自動化助手 1.0 | 安賽爾's日常筆記</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip for downloading complete sticker pack -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            // 新配色系統：#004643, #fffffe, #abd1c6, #f9bc60
+            brand: {
+              bg: '#004643',
+              light: '#fffffe',
+              mint: '#abd1c6',
+              amber: '#f9bc60',
+            },
+            line: {
+              DEFAULT: '#f9bc60',
+              dark: '#e5a74b',
+              glow: 'rgba(249, 188, 96, 0.25)',
+            },
+            surface: {
+              bg: '#004643',
+              card: '#003835',
+              border: '#abd1c6',
+              input: '#002e2c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #004643;
+      color: #e2e8f0;
+      scroll-behavior: smooth;
+    }
+    /* Custom Scrollbar for Prompt Preview */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #002e2c;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #abd1c6;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f9bc60;
+    }
+    /* Checkerboard background for transparent sticker preview */
+    .checkerboard {
+      background-image:
+        linear-gradient(45deg, rgba(171, 209, 198, 0.28) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(171, 209, 198, 0.28) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(171, 209, 198, 0.28) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(171, 209, 198, 0.28) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+      background-color: #002e2c;
+    }
+    /* Orange editable tag highlight inside Prompt Preview (維持文字與標籤顏色) */
+    .prompt-tag {
+      color: #fb923c;
+      background-color: rgba(251, 146, 60, 0.14);
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-weight: 600;
+    }
+    .prompt-blue {
+      color: #60a5fa;
+    }
+    /* Grid Overlay Lines for Manual Adjustment */
+    .grid-line-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      margin-left: -1.5px;
+      background-color: #f9bc60;
+      box-shadow: 0 0 6px rgba(249, 188, 96, 0.9);
+      cursor: col-resize;
+      z-index: 20;
+      touch-action: none;
+    }
+    .grid-line-h {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      margin-top: -1.5px;
+      background-color: #abd1c6;
+      box-shadow: 0 0 6px rgba(171, 209, 198, 0.9);
+      cursor: row-resize;
+      z-index: 20;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-20">
+
+  <!-- Toast Notification (replaces alert) -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 hidden items-center gap-3 bg-[#f9bc60] text-[#004643] px-5 py-3 rounded-xl shadow-2xl border border-[#fffffe]/60 transition-all duration-300">
+    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+    </svg>
+    <span id="toastMessage" class="text-sm font-bold">已成功複製到剪貼簿！</span>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-[#004643]/95 backdrop-blur-md border-b border-[#abd1c6]/40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[#f9bc60]/20 border border-[#f9bc60]/60 flex items-center justify-center text-[#f9bc60]">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 5.91 2 10.74c0 4.33 3.55 7.95 8.35 8.63.33.07.77.22.88.5.1.26.07.66.03.92l-.14.84c-.04.25-.2.99.87.54 1.07-.45 5.77-3.4 7.87-5.82C21.37 14.53 22 12.71 22 10.74 22 5.91 17.52 2 12 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+            Line 貼圖自動化助手 <span class="text-sm font-semibold px-2 py-0.5 rounded-full bg-[#003835] border border-[#abd1c6]/60 text-[#f9bc60]">1.0</span>
+          </h1>
+          <p class="text-xs text-slate-400">
+            <span class="text-slate-200 font-medium">安賽爾's日常筆記</span> | <span class="text-[#f9bc60]">飆速製作 Line 貼圖工廠</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Step Indicator -->
+      <div class="flex items-center gap-2 sm:gap-3 bg-[#003835] px-4 py-2 rounded-full border border-[#abd1c6]/50 text-xs sm:text-sm">
+        <div id="stepBadge1" class="flex items-center gap-1.5 text-white font-semibold">
+          <span class="w-6 h-6 rounded-full bg-[#f9bc60] text-[#004643] flex items-center justify-center text-xs font-bold">1</span>
+          <span>上傳與分割</span>
+        </div>
+        <div class="w-6 h-px bg-[#abd1c6]/50"></div>
+        <div id="stepBadge2" class="flex items-center gap-1.5 text-slate-400 font-medium">
+          <span class="w-6 h-6 rounded-full bg-[#abd1c6]/30 text-slate-300 flex items-center justify-center text-xs font-bold">2</span>
+          <span>去背</span>
+        </div>
+        <div class="w-6 h-px bg-[#abd1c6]/50"></div>
+        <div id="stepBadge3" class="flex items-center gap-1.5 text-slate-400 font-medium">
+          <span class="w-6 h-6 rounded-full bg-[#abd1c6]/30 text-slate-300 flex items-center justify-center text-xs font-bold">3</span>
+          <span>打包</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-8">
+
+    <!-- Top Section: Upload & Steps Guide -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Upload Card (Left) -->
+      <div class="lg:col-span-7 bg-[#003835] rounded-2xl border border-[#abd1c6]/50 p-6 flex flex-col">
+        <h2 class="text-xl font-bold text-white text-center mb-4">上傳您的貼圖原始檔</h2>
+
+        <!-- Spec Info Box -->
+        <div class="bg-[#002e2c] rounded-xl border border-[#abd1c6]/40 p-4 mb-5 text-sm text-slate-300 space-y-2">
+          <p class="font-semibold text-white underline decoration-[#abd1c6]/60 underline-offset-4">
+            請上傳 AI 生成的 5×4 網格圖 (JPG/PNG)，圖片需要符合以下規格：
+          </p>
+          <p>(1) 整體為 5 欄 × 4 列 佈局，共 20 張貼圖，總尺寸：<span class="text-sky-400 font-mono font-semibold">2560 × 1664 px</span>。</p>
+          <p>(2) 建議使用下方規範好的 Prompt 進行生圖，若發現圖片不符合尺寸，可點擊下方「複製尺寸修正指令」請 AI 調整。</p>
+        </div>
+
+        <!-- Dimension Warning Banner (Hidden by default) -->
+        <div id="dimWarning" class="hidden mb-4 p-4 rounded-xl bg-[#f9bc60]/15 border border-[#f9bc60]/60 text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-amber-300">偵測到圖片尺寸與建議規格不符</p>
+            <p id="dimWarningText">目前尺寸：- × - px（建議 2560 × 1664 px）。仍可強制切圖，或複製指令讓 Gemini 重新調整。</p>
+          </div>
+          <button onclick="copyFixPrompt('ratio')" class="shrink-0 px-3 py-2 rounded-lg bg-[#f9bc60]/25 hover:bg-[#f9bc60]/40 border border-[#f9bc60]/70 text-amber-200 font-semibold transition">
+            複製尺寸修正指令
+          </button>
+        </div>
+
+        <!-- Drag & Drop Zone + Interactive Crop/Grid Preview -->
+        <div id="dropZone" class="flex-1 min-h-[220px] rounded-2xl border-2 border-dashed border-[#abd1c6]/70 hover:border-[#f9bc60] bg-[#002e2c]/70 transition flex flex-col items-center justify-center p-4 text-center cursor-pointer relative overflow-hidden">
+          <!-- Default Upload Prompt -->
+          <div id="uploadPromptUI" class="flex flex-col items-center justify-center py-6">
+            <div class="w-14 h-14 rounded-2xl bg-[#003835] border border-[#abd1c6]/60 flex items-center justify-center text-[#f9bc60] mb-4 shadow-lg">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+              </svg>
+            </div>
+            <label for="fileInput" class="px-6 py-2.5 rounded-full bg-[#fffffe] text-[#004643] font-bold text-sm hover:bg-[#abd1c6] transition cursor-pointer shadow-md">
+              選擇檔案
+            </label>
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+            <p class="text-xs text-slate-400 mt-3">或直接將 5×4 貼圖大圖拖曳至此處</p>
+          </div>
+
+          <!-- Uploaded Image & Draggable Grid Lines Preview -->
+          <div id="uploadedPreviewUI" class="hidden w-full flex flex-col items-center gap-3">
+            <div class="w-full overflow-auto flex justify-center bg-[#002422] rounded-xl p-2 border border-[#abd1c6]/40">
+              <div id="gridOverlayContainer" class="relative inline-block leading-none select-none" style="transform-origin: center top;">
+                <img id="uploadedPreviewImg" src="" alt="Uploaded Sticker Sheet" class="block max-w-full w-auto h-auto rounded pointer-events-none" />
+                <!-- Dynamic draggable X/Y lines injected here -->
+                <div id="gridLinesLayer" class="absolute inset-0"></div>
+              </div>
+            </div>
+
+            <!-- Controls for X/Y, Zoom & Start Cut -->
+            <div class="w-full bg-[#003835] p-3 rounded-xl border border-[#abd1c6]/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-slate-400">縮放尺寸：</span>
+                  <input type="range" id="zoomSlider" min="50" max="150" value="100" class="w-24 accent-[#f9bc60]" />
+                  <span id="zoomValue" class="text-white font-mono w-9 text-right">100%</span>
+                </div>
+                <button type="button" onclick="resetGridLines()" class="px-2.5 py-1.5 rounded-lg bg-[#002e2c] hover:bg-[#004643] border border-[#abd1c6]/50 text-slate-300 transition">
+                  重置格線
+                </button>
+                <label for="fileInput" class="px-2.5 py-1.5 rounded-lg bg-[#002e2c] hover:bg-[#004643] border border-[#abd1c6]/50 text-sky-400 cursor-pointer transition">
+                  更換圖片
+                </label>
+              </div>
+              <button type="button" onclick="startCutting()" class="px-5 py-2 rounded-xl bg-[#f9bc60] hover:bg-[#e5a74b] text-[#004643] font-bold text-xs sm:text-sm transition shadow-lg shadow-[#f9bc60]/20">
+                開始切割 (20格)
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              提示：可直接拖曳 <span class="text-[#f9bc60] font-semibold">琥珀垂直線 (X)</span> 與 <span class="text-[#abd1c6] font-semibold">薄荷水平線 (Y)</span> 微調切割位置，調整完成後點擊「開始切割 (20格)」。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Steps Guide Card (Right) -->
+      <div class="lg:col-span-5 bg-[#003835] rounded-2xl border border-[#abd1c6]/50 p-6 flex flex-col justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white border-b border-[#abd1c6]/40 pb-3 mb-5">
+            【貼圖自動化助手 步驟說明】
+          </h2>
+
+          <div class="space-y-5 text-sm">
+            <div>
+              <h3 class="text-[#f9bc60] font-bold text-base mb-1">Step 1：先把你的貼圖「生」出來！</h3>
+              <p class="text-slate-300 leading-relaxed">
+                直接使用下方設計的
+                <a href="#promptMaster" class="text-sky-400 hover:underline font-semibold">【AI 提示詞大師】</a>
+                ，挑選適合的 prompt 後生成圖片
+                <span class="text-orange-400 font-semibold">（Prompt 內橘色文字皆可修改）</span>。
+              </p>
+            </div>
+
+            <div>
+              <h3 class="text-[#f9bc60] font-bold text-base mb-2">Step 2：一鍵搞定切圖 + 去背！</h3>
+              <p class="text-slate-300 mb-2">下載前記得先做三件小事：</p>
+              <div class="space-y-2.5">
+                <div class="bg-[#002e2c] rounded-xl border border-[#abd1c6]/40 p-3">
+                  <p class="font-semibold text-white">① 選擇 main / tab 封面圖</p>
+                  <p class="text-xs text-slate-400 mt-0.5">挑一張代表角色的貼圖，點擊下方的「Main」和「Tab」按鈕即可。</p>
+                </div>
+                <div class="bg-[#002e2c] rounded-xl border border-[#abd1c6]/40 p-3">
+                  <p class="font-semibold text-white">② 設定檔名起始編號</p>
+                  <p class="text-xs text-slate-400 mt-0.5">如果你正在製作第二組貼圖，請將起始編號改為 <span class="text-orange-400 font-bold">21</span>。</p>
+                </div>
+                <div class="bg-[#002e2c] rounded-xl border border-[#abd1c6]/40 p-3">
+                  <p class="font-semibold text-white">⓷ 選擇全部自動置中</p>
+                  <p class="text-xs text-slate-400 mt-0.5">自動將所有貼圖置中對齊。</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-[#f9bc60] font-bold text-base mb-1">Step 3：到 LINE Creators Market 一鍵上傳！</h3>
+              <p class="text-slate-300">
+                打開
+                <a href="https://creator.line.me/zh-hant/" target="_blank" rel="noopener" class="text-sky-400 hover:underline">Line Creators Market</a>
+                ，將處理完成的圖片直接上傳～
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-400 italic mt-6 pt-4 border-t border-[#abd1c6]/40">
+          提醒：完成分割去背後的貼圖，也可以放在其他社群工具內使用，例如：IG、Messenger、WhatsApp、Telegram、Discord 等等。
+        </p>
+      </div>
+    </section>
+
+    <!-- Processed Grid Preview Section (Shown after clicking "開始切割 (20格)") -->
+    <section id="workspaceSection" class="hidden bg-[#003835] rounded-2xl border border-[#abd1c6]/50 p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#abd1c6]/40 pb-4">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <span class="text-[#f9bc60]">●</span> 5×4 切圖與去背預覽工作區
+          </h2>
+          <p class="text-xs text-slate-400 mt-1" id="imageMetaText">已載入圖片</p>
+        </div>
+
+        <!-- Chroma Key & Export Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-2 bg-[#002e2c] px-3 py-2 rounded-xl border border-[#abd1c6]/40 text-xs">
+            <input type="checkbox" id="enableChromaKey" checked class="accent-[#f9bc60] w-4 h-4 rounded" />
+            <span class="text-slate-200 font-medium">啟用 #00FF00 綠幕去背</span>
+          </label>
+          <div class="flex items-center gap-2 bg-[#002e2c] px-3 py-2 rounded-xl border border-[#abd1c6]/40 text-xs">
+            <span class="text-slate-400">容錯值：</span>
+            <input type="range" id="toleranceSlider" min="20" max="150" value="85" class="w-24 accent-[#f9bc60]" />
+            <span id="toleranceValue" class="text-white font-mono w-7 text-right">85</span>
+          </div>
+          <div class="flex items-center gap-2 bg-[#002e2c] px-3 py-2 rounded-xl border border-[#abd1c6]/40 text-xs">
+            <span class="text-slate-400">邊緣柔化 (Smoothness)：</span>
+            <input type="range" id="smoothnessSlider" min="0" max="50" value="15" class="w-24 accent-[#f9bc60]" />
+            <span id="smoothnessValue" class="text-white font-mono w-7 text-right">15</span>
+          </div>
+          <label class="flex items-center gap-2 bg-[#002e2c] px-3 py-2 rounded-xl border border-[#abd1c6]/40 text-xs">
+            <input type="checkbox" id="enableDespill" checked class="accent-[#f9bc60] w-4 h-4 rounded" />
+            <span class="text-slate-200 font-medium">溢色去除 (Despill)</span>
+          </label>
+          <div class="flex items-center gap-2 bg-[#002e2c] px-3 py-2 rounded-xl border border-[#abd1c6]/40 text-xs">
+            <span class="text-slate-400">起始編號：</span>
+            <input type="number" id="startIndexInput" min="1" max="99" value="1" class="w-14 bg-[#003835] border border-[#abd1c6]/50 rounded px-2 py-0.5 text-white font-mono text-center" />
+          </div>
+          <button onclick="reprocessStickers()" class="px-4 py-2 rounded-xl bg-[#f9bc60] hover:bg-[#e5a74b] text-[#004643] text-xs font-bold transition shadow-lg shadow-[#f9bc60]/20">
+            重新套用去背
+          </button>
+          <button onclick="autoCenterAllStickers()" class="px-4 py-2 rounded-xl bg-[#abd1c6] hover:bg-[#95bfb3] text-[#004643] text-xs font-bold transition shadow-lg shadow-[#abd1c6]/20">
+            全部自動置中
+          </button>
+          <button onclick="downloadAllZip()" class="px-4 py-2 rounded-xl bg-[#fffffe] hover:bg-[#abd1c6] text-[#004643] text-xs font-bold transition shadow-lg">
+            下載完整 ZIP
+          </button>
+        </div>
+      </div>
+
+      <!-- 20 Sticker Cards Grid -->
+      <div id="stickersGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+    </section>
+
+    <!-- AI Prompt Master Section -->
+    <section id="promptMaster" class="bg-[#003835] rounded-2xl border border-[#abd1c6]/50 p-6 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#abd1c6]/40 pb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-[#f9bc60]/20 text-[#f9bc60] flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-white">AI 提示詞大師</h2>
+        </div>
+        <span class="text-xs text-slate-400">點選標籤即可即時更新下方 Prompt，橘色欄位支援自由編輯</span>
+      </div>
+
+      <!-- 1. 內容模式選擇 -->
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-bold text-white">1. 內容模式選擇：</h3>
+        <div id="modeButtons" class="flex flex-wrap gap-2.5"></div>
+      </div>
+
+      <!-- 2. 設定角色來源 -->
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-bold text-white">2. 設定角色來源：</h3>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div id="sourceButtons" class="flex flex-wrap gap-2.5"></div>
+          <input id="customCharacterInput" type="text" placeholder="請輸入自訂角色描述（例：戴眼鏡的橘貓、穿西裝的柴犬）" class="hidden flex-1 min-w-[260px] bg-[#002e2c] border border-[#abd1c6]/50 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-[#f9bc60]" />
+        </div>
+      </div>
+
+      <!-- 3. 選擇主題內容 -->
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-bold text-white">3. 選擇主題內容：</h3>
+        <div id="themeButtons" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 4. 選擇畫風 -->
+      <div class="space-y-2.5">
+        <h3 class="text-sm font-bold text-white">4. 選擇畫風：</h3>
+        <div id="styleButtons" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Inline Editable Creative Area -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#002e2c]/80 p-4 rounded-xl border border-[#abd1c6]/40">
+        <div>
+          <label for="phrasesInput" class="block text-xs font-semibold text-orange-400 mb-1.5">
+            自訂貼圖用語（共 20 句，以頓號或逗號分隔）
+          </label>
+          <textarea id="phrasesInput" rows="2" class="w-full bg-[#003835] border border-[#abd1c6]/50 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-orange-400"></textarea>
+        </div>
+        <div>
+          <label for="expressionsInput" class="block text-xs font-semibold text-orange-400 mb-1.5">
+            表情參考（橘色欄位可修改）
+          </label>
+          <textarea id="expressionsInput" rows="2" class="w-full bg-[#003835] border border-[#abd1c6]/50 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-orange-400"></textarea>
+        </div>
+      </div>
+
+      <!-- Prompt Preview Box -->
+      <div class="space-y-2">
+        <div class="text-[#f9bc60] font-bold text-sm sm:text-base">✅ 20 格貼圖集｜Prompt 建議 (5x4)</div>
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>Prompt 即時預覽（繁體中文 + 英文強化關鍵詞）</span>
+          <span class="text-orange-400">橘色標記為動態可變欄位</span>
+        </div>
+        <div id="promptPreview" class="bg-[#002422] border border-[#abd1c6]/50 rounded-xl p-5 max-h-[340px] overflow-y-auto text-xs sm:text-sm leading-relaxed font-mono whitespace-pre-wrap text-slate-300"></div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2">
+        <a href="https://gemini.google.com/" target="_blank" rel="noopener" class="px-6 py-3 rounded-xl bg-[#abd1c6] hover:bg-[#95bfb3] text-[#004643] font-bold text-sm text-center transition shadow-lg shadow-[#abd1c6]/20">
+          前往 Gemini
+        </a>
+        <button id="copyPromptBtn" onclick="copyFullPrompt()" class="px-6 py-3 rounded-xl bg-[#fffffe] hover:bg-[#f9bc60] text-[#004643] font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+          <span>複製 5×4 貼圖 Prompt</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Secondary Fix Prompts & UX Recommendations -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Anti-Error Quick Fixes -->
+      <div class="bg-[#003835] rounded-2xl border border-[#abd1c6]/50 p-6 space-y-4">
+        <h3 class="text-lg font-bold text-white">尺寸與去背防呆（修正指令）</h3>
+        <div class="space-y-3 text-xs sm:text-sm">
+          <div class="bg-[#002e2c] p-3.5 rounded-xl border border-[#abd1c6]/40 flex flex-col gap-2">
+            <p class="font-semibold text-amber-300">狀況 1：比例不對（變成正方形或裁切）</p>
+            <p class="text-slate-400">要求 Gemini 強制調整為 2560 × 1664 橫向矩形（5 欄 × 4 列）並保留綠幕留白。</p>
+            <button onclick="copyFixPrompt('ratio')" class="self-start px-3 py-1.5 rounded-lg bg-[#003835] hover:bg-[#f9bc60] hover:text-[#004643] border border-[#abd1c6]/50 text-white text-xs font-medium transition">複製修正指令</button>
+          </div>
+          <div class="bg-[#002e2c] p-3.5 rounded-xl border border-[#abd1c6]/40 flex flex-col gap-2">
+            <p class="font-semibold text-amber-300">狀況 2：出現格線或陰影</p>
+            <p class="text-slate-400">移除所有黑/白格線與陰影，替換為完全均勻的純亮綠色 (#00FF00)。</p>
+            <button onclick="copyFixPrompt('grid')" class="self-start px-3 py-1.5 rounded-lg bg-[#003835] hover:bg-[#f9bc60] hover:text-[#004643] border border-[#abd1c6]/50 text-white text-xs font-medium transition">複製修正指令</button>
+          </div>
+          <div class="bg-[#002e2c] p-3.5 rounded-xl border border-[#abd1c6]/40 flex flex-col gap-2">
+            <p class="font-semibold text-amber-300">狀況 3：去背邊緣殘留綠邊（綠溢色）</p>
+            <p class="text-slate-400">加厚純白色圓滑外框（die-cut border），建立乾淨隔離帶。</p>
+            <button onclick="copyFixPrompt('spill')" class="self-start px-3 py-1.5 rounded-lg bg-[#003835] hover:bg-[#f9bc60] hover:text-[#004643] border border-[#abd1c6]/50 text-white text-xs font-medium transition">複製修正指令</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Designer UI/UX Notes -->
+      <div class="bg-[#003835] rounded-2xl border border-[#abd1c6]/50 p-6 space-y-4">
+        <h3 class="text-lg font-bold text-white">設計師視角：3 點高 ROI 介面優化</h3>
+        <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <div class="bg-[#002e2c] p-3.5 rounded-xl border border-[#abd1c6]/40">
+            <p class="font-bold text-[#f9bc60] mb-1">1. 預覽區「變數表單化」</p>
+            <p>將原本靜態的橘色文字升級為上方可即時編輯的欄位，修改用語後 Prompt 同步更新，免去複製到記事本編輯的摩擦。</p>
+          </div>
+          <div class="bg-[#002e2c] p-3.5 rounded-xl border border-[#abd1c6]/40">
+            <p class="font-bold text-[#f9bc60] mb-1">2. 動線錨點與即時尺寸防呆</p>
+            <p>在步驟說明加上平滑滾動錨點直達「AI 提示詞大師」；上傳後前端自動偵測像素，不符 2560×1664 立即提供一鍵修正指令。</p>
+          </div>
+          <div class="bg-[#002e2c] p-3.5 rounded-xl border border-[#abd1c6]/40">
+            <p class="font-bold text-[#f9bc60] mb-1">3. 收斂 Active 色彩系統（60-30-10）</p>
+            <p>清晰區分內容模式（橘）、角色來源（綠）、主題內容（藍）、畫風（紫），並將高對比亮白保留給主要複製按鈕。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 mt-12 text-center text-xs text-slate-400 space-y-1">
+    <p>© 2026 安賽爾's日常筆記 | LINE Sticker Factory 1.0</p>
+    <p>版本更新日期：2026-12-23</p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. State & Data Definitions
+    // =========================================================================
+    const MODES = ['主角 + 文字', '只要主角', '純文字大字'];
+    const SOURCES = ['參考上傳圖', '自訂角色'];
+    const THEMES = {
+      '日常用語': '早安、晚安、謝謝、不客氣、對不起、沒問題、好的、收到、拜託、辛苦了、OK、等等、加油、太棒了、哈囉、晚點見、笑死、好累、愛你、沒事',
+      '打招呼': '哈囉、早安呀、午安、晚安、嗨起來、好久不見、在嗎、歡迎、剛醒、睡了沒、出門囉、到家了、先走了、掰掰、晚點聊、回見、幸會、今天好嗎、最近如何、想你了',
+      '上班日常': '收到、了解、辛苦了、馬上處理、開會中、加班中、已讀、確認中、感謝支援、準時下班、請假中、摸魚一下、腦袋當機、心累、加油撐住、週一症候群、週末快樂、領薪水囉、老闆好、沒問題',
+      '常見回應': '好喔、OK、沒事、真的嗎、笑死、傻眼、太扯了、確實、同意、+1、讚啦、可以、不行、再看看、隨便、看你、沒錯、了解、等等我、好酷',
+      '導遊帶團': '集合囉、準時出發、上車囉、注意安全、拍照時間、自由活動、這裡好美、往前走、跟緊我、吃飯時間、上廁所、買伴手禮、集合點見、辛苦大家、謝謝配合、天氣真好、行李拿好、出發囉、歡迎光臨、下次再見',
+      '團購專用': '開團囉、+1、收單、已匯款、已填單、限時優惠、搶購中、最後機會、缺貨中、到貨囉、超好用、大推、買起來、快點喊、免運費、出貨了、感謝支持、回購、已私訊、數量有限',
+      '超商社群': '有貨嗎、幫留一個、寄出了、已取貨、集點中、買一送一、咖啡時間、宵夜時間、微波一下、特價中、限量版、超划算、排隊中、刷載具、要袋子嗎、謝謝光臨、馬上來、今日限定、完售、補貨中',
+      '情侶放閃': '想你了、愛你喔、抱抱、親親、早安寶貝、晚安寶貝、最喜歡你、你是我的、別生氣嘛、對不起嘛、陪我玩、吃飯了嗎、快點回家、好想見你、牽手手、你是豬嗎、笨蛋、謝謝你、幸福、永遠在一起',
+      '萌寵生活': '罐罐時間、散步囉、餓了啦、摸摸我、陪我玩、好想睡、氣噗噗、裝無辜、翻肚肚、咬你喔、乖乖、好可愛、喵喵、汪汪、討拍拍、偷看你、拆家囉、無辜眼神、抱緊處理、發呆中',
+      '家人互動篇': '吃飽沒、快回家、多穿點、注意安全、辛苦了、早點睡、別玩手機、媽媽說、爸爸說、零用錢、買菜去、煮飯了、真乖、愛你們、週末見、幫我拿、記得吃藥、天氣冷了、路上小心、晚安',
+      '股票菜籃族': '漲停啦、跌停了、韭菜是我、歐印、抄底、停損、套牢中、發財了、賺爛了、綠油油、紅通通、看盤中、別賣飛、加碼、睡公園、財富自由、小賺一筆、驚險、準備起飛、等等再買',
+      '節日祝福': '新年快樂、恭喜發財、生日快樂、中秋快樂、端午安康、聖誕快樂、情人節快樂、母親節快樂、父親節快樂、元宵快樂、萬聖節快樂、天天開心、平安健康、心想事成、好運旺旺、步步高升、大吉大利、萬事如意、青春永駐、幸福滿滿',
+      '春夏秋冬': '春天來了、好熱喔、秋高氣爽、好冷喔、花開了、去海邊、落葉、下雪了、換季囉、注意保暖、避暑、賞花、吃冰囉、吹冷氣、喝熱茶、淋雨了、大太陽、微風徐徐、冬眠中、春天好眠',
+      '時間與計畫': '現在嗎、晚點說、明天見、下週見、準時、遲到了、馬上到、計畫通、安排好了、沒空、有空、等一下、倒數中、超趕、慢慢來、來不及了、先記下來、改天約、確定嗎、出發',
+      '職場與金錢': '求加薪、發薪日、吃土中、省錢中、買單、AA制、請客、賺大錢、爆肝中、KPI、專案完成、報告好了、簽核中、好貴、超值、荷包失血、努力賺錢、下班自由、財運亨通、加油',
+      '健康與狀態': '喝水囉、早點睡、累癱了、元氣滿滿、感冒了、好痛、伸懶腰、去運動、吃藥囉、頭暈、想吐、放鬆一下、深呼吸、精神很好、好餓、吃太飽、過敏中、眼皮好重、需要咖啡、滿血復活',
+      '自訂': '早安、晚安、謝謝、不客氣、對不起、沒問題、好的、收到、拜託、辛苦了、OK、等等、加油、太棒了、哈囉、晚點見、笑死、好累、愛你、沒事'
+    };
+
+    const STYLES = {
+      '可愛 Q 版': '可愛 Q 版：可愛、活潑、2D 平面貼紙風格，線條乾淨俐落',
+      '照片級寫實': '照片級寫實：照片級寫實風格、精確的光影與細節呈現',
+      '3D 公仔': '3D 公仔：可愛盲盒 3D 公仔質感、柔和立體打光、平滑黏土材質',
+      '扁平插畫': '扁平插畫：現代簡約扁平向量插畫風格、色彩柔和協調',
+      '童書繪本': '童書繪本：溫馨色鉛筆與粉彩手繪質感、充滿童趣與故事感',
+      '日系 Chibi': '日系 Chibi：日系二頭身 Q 版動漫風格、大眼表情豐富、線條細膩',
+      '復古像素': '復古像素：精緻 16-bit 復古像素藝術（Pixel Art）風格、懷舊可愛',
+      '吉卜力風': '吉卜力風：溫暖手繪動畫電影質感、柔和光影與自然細膩筆觸'
+    };
+
+    let state = {
+      mode: '主角 + 文字',
+      source: '參考上傳圖',
+      theme: '日常用語',
+      style: '可愛 Q 版',
+      expressions: '喜、怒、哀、樂、驚訝、無語、放空、崩潰、害羞、自信、睡著、被嚇到、比讚、鞠躬、揮手、喝水、歡呼、嘆氣、發呆、愛心眼',
+      uploadedImage: null,
+      mainIndex: 0,
+      tabIndex: 0,
+      gridX: [0.2, 0.4, 0.6, 0.8], // 4 internal vertical lines (percentages)
+      gridY: [0.25, 0.5, 0.75],    // 3 internal horizontal lines (percentages)
+      isAutoCentered: false,
+      currentStickers: []          // Store { fileNum, dataUrl } for ZIP export
+    };
+
+    // =========================================================================
+    // 2. UI Initialization & Rendering
+    // =========================================================================
+    function init() {
+      renderButtons('modeButtons', MODES, state.mode, 'orange', function onModeClick(val) {
+        state.mode = val;
+        renderButtons('modeButtons', MODES, state.mode, 'orange', onModeClick);
+        updatePromptPreview();
+      });
+
+      renderButtons('sourceButtons', SOURCES, state.source, 'green', function onSourceClick(val) {
+        state.source = val;
+        document.getElementById('customCharacterInput').classList.toggle('hidden', val !== '自訂角色');
+        renderButtons('sourceButtons', SOURCES, state.source, 'green', onSourceClick);
+        updatePromptPreview();
+      });
+
+      renderButtons('themeButtons', Object.keys(THEMES), state.theme, 'blue', function onThemeClick(val) {
+        state.theme = val;
+        document.getElementById('phrasesInput').value = THEMES[val];
+        renderButtons('themeButtons', Object.keys(THEMES), state.theme, 'blue', onThemeClick);
+        updatePromptPreview();
+      });
+
+      renderButtons('styleButtons', Object.keys(STYLES), state.style, 'purple', function onStyleClick(val) {
+        state.style = val;
+        renderButtons('styleButtons', Object.keys(STYLES), state.style, 'purple', onStyleClick);
+        updatePromptPreview();
+      });
+
+      // Initialize textareas
+      document.getElementById('phrasesInput').value = THEMES[state.theme];
+      document.getElementById('expressionsInput').value = state.expressions;
+
+      // Listeners for live editing
+      document.getElementById('phrasesInput').addEventListener('input', updatePromptPreview);
+      document.getElementById('expressionsInput').addEventListener('input', (e) => {
+        state.expressions = e.target.value;
+        updatePromptPreview();
+      });
+      document.getElementById('customCharacterInput').addEventListener('input', updatePromptPreview);
+
+      // Tolerance slider
+      const tolSlider = document.getElementById('toleranceSlider');
+      tolSlider.addEventListener('input', () => {
+        document.getElementById('toleranceValue').textContent = tolSlider.value;
+      });
+      // Smoothness slider
+      const smoothSlider = document.getElementById('smoothnessSlider');
+      smoothSlider.addEventListener('input', () => {
+        document.getElementById('smoothnessValue').textContent = smoothSlider.value;
+      });
+      document.getElementById('startIndexInput').addEventListener('change', () => {
+        if (state.uploadedImage && !document.getElementById('workspaceSection').classList.contains('hidden')) {
+          reprocessStickers();
+        }
+      });
+
+      // Zoom slider for uploaded preview
+      const zoomSlider = document.getElementById('zoomSlider');
+      zoomSlider.addEventListener('input', () => {
+        const val = zoomSlider.value;
+        document.getElementById('zoomValue').textContent = `${val}%`;
+        document.getElementById('gridOverlayContainer').style.transform = `scale(${val / 100})`;
+      });
+
+      // Upload listeners
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleFileUpload(e.target.files[0]);
+      });
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-[#f9bc60]', 'bg-[#f9bc60]/10');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-[#f9bc60]', 'bg-[#f9bc60]/10');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-[#f9bc60]', 'bg-[#f9bc60]/10');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFileUpload(e.dataTransfer.files[0]);
+      });
+
+      updatePromptPreview();
+    }
+
+    // 保留選單標籤原本的顏色配置
+    function renderButtons(containerId, items, activeValue, colorTheme, onClick) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const activeStyles = {
+        orange: 'bg-orange-500 text-white border-orange-500 shadow-lg shadow-orange-500/25',
+        green: 'bg-[#06C755] text-white border-[#06C755] shadow-lg shadow-[#06C755]/20',
+        blue: 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-600/25',
+        purple: 'bg-purple-600 text-white border-purple-500 shadow-lg shadow-purple-600/25'
+      };
+      const inactiveClass = 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-[#0f1620] text-slate-300 border border-[#243044] hover:border-slate-500 hover:text-white transition';
+      const activeClass = `px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition ${activeStyles[colorTheme] || activeStyles.green}`;
+
+      items.forEach((item) => {
+        const isActive = item === activeValue;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = item;
+        btn.className = isActive ? activeClass : inactiveClass;
+        btn.onclick = () => onClick(item);
+        container.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 3. Prompt Generator Logic
+    // =========================================================================
+    function getPromptData() {
+      const phrases = document.getElementById('phrasesInput').value.trim() || THEMES[state.theme];
+      const customChar = document.getElementById('customCharacterInput').value.trim();
+      const charText = state.source === '參考上傳圖'
+        ? '參考我上傳的角色圖片'
+        : `使用自訂角色：${customChar || '可愛原創吉祥物角色'}`;
+      const styleDesc = STYLES[state.style];
+
+      const modeRule = state.mode === '主角 + 文字'
+        ? '文字佔比 40%、主角佔比 60%，文字不可遮臉。'
+        : state.mode === '只要主角'
+          ? '純角色表情貼圖，不顯示任何文字，主角佔比 90%。'
+          : '純文字大字貼圖，不顯示角色，高張力 Pop Art 藝術字佔比 90%。';
+
+      const plainText = `✅ 20 格貼圖集｜Prompt 建議 (5x4)
+請${charText}生成一張包含 20 個不同內容的貼圖集，也不要使用任何emoji表情符號。
+
+[佈局與對位設定]
+- 畫幅設定：2560 × 1664 px (強制橫向矩形畫幅)。
+- 佈局結構：精確佈局為 4 橫排 (Rows) × 5 直欄 (Columns)，共 20 格。
+- 強制中心：主角必須位於每格 (512x416 px) 的精確物理中心。
+- 留邊規範：主體內容最大化，但必須與邊界保留 10px 安全邊距。
+
+[嚴格禁忌]
+- 無物理格線：絕對禁止出現任何單元格框線、分隔線或格線。
+- 背景色：背景必須為 100% 純淨綠幕 (#00FF00)，禁止任何陰影、漸層或發光。
+- 1. 每一組貼圖內不能有重複的用語。
+- 2. 每一個貼圖用語務必呼應表情，不可以有不吻合的狀態。
+- 3. 確保貼圖用語內，不能有【】的符號。
+- 4. 貼圖文字不可使用任何表情符號。
+- 5. [文字色彩規範] 請將文字設計為色彩繽紛、柔美且溫暖的風格，採用「安全暖色譜」進行漸層混合，顏色包含乾燥玫瑰粉、奶油蜜桃色、杏橙色、薰衣草紫與溫暖金黃色。色彩應像日落般柔和交融。嚴格禁止使用所有綠色、青色、萊姆色或藍綠色調，並避免使用純黑色；若需要深色對比，請改用深暖褐色或深鐵灰，以確保能與亮綠色背景 (#00FF00) 完美分離。
+- 6. 每張貼圖的文字請使用各自不同的顏色，避免全部用同一種配色。
+
+[視覺設計規範]
+- 雙層描邊：主角與文字外圍需具備「細薄黑邊內層」＋「厚度適中圓滑白色外框」。
+- 排版比例：${modeRule}
+- 字型風格：【可愛 Q 版 Pop Art 字型】
+
+[創意修改區]
+- 內容模式：【${state.mode}】
+- 主題內容：【${phrases}】
+- 表情參考：【${state.expressions}】
+- 畫風選擇：【${styleDesc}】
+
+[English Prompt Enhancement]
+A sprite sheet of 20 distinct LINE stickers arranged in a strict 5 columns by 4 rows grid (5x4 layout), total resolution 2560x1664 px (horizontal aspect ratio). Flat solid pure chroma key green background (#00FF00) with zero gradients, zero shadows, and NO grid lines or dividing borders. Every sticker is strictly centered within its invisible 512x416 cell with 10px padding. Die-cut sticker style with a thin dark inner outline and a thick smooth white outer border. Warm sunset gradient typography with distinct colors for each sticker (dusty rose pink, cream peach, apricot orange, lavender purple, warm golden yellow); STRICTLY NO green, cyan, lime, or teal colors in text or character. Style: ${state.style}.
+
+[輸出格式總結]
+- 格式明細：一張 2560x1664 大圖，4橫排 × 5直欄，共 20 個貼圖，背景 #00FF00，無格線，內容居中並保留 10px 邊距。確保用語文字顏色不要使用綠色。`;
+
+      return { plainText, phrases, charText, styleDesc, modeRule };
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function updatePromptPreview() {
+      const { phrases, charText, styleDesc, modeRule } = getPromptData();
+      const previewEl = document.getElementById('promptPreview');
+
+      previewEl.innerHTML =
+`<span class="prompt-blue">請</span><span class="prompt-tag">${escapeHtml(charText)}</span><span class="prompt-blue">生成一張包含 20 個不同內容的貼圖集，也不要使用任何emoji表情符號。</span>
+
+<span class="text-white font-bold">[佈局與對位設定]</span>
+• 畫幅設定：<span class="prompt-blue">2560 × 1664 px (強制橫向矩形畫幅)。</span>
+• 佈局結構：<span class="prompt-blue">精確佈局為 4 橫排 (Rows) × 5 直欄 (Columns)，共 20 格。</span>
+• 強制中心：<span class="prompt-blue">主角必須位於每格 (512x416 px) 的精確物理中心。</span>
+• 留邊規範：<span class="prompt-blue">主體內容最大化，但必須與邊界保留 10px 安全邊距。</span>
+
+<span class="text-white font-bold">[嚴格禁忌]</span>
+• 無物理格線：<span class="prompt-blue">絕對禁止出現任何單元格框線、分隔線或格線。</span>
+• 背景色：<span class="prompt-blue">背景必須為 100% 純淨綠幕 (#00FF00)，禁止任何陰影、漸層或發光。</span>
+• 1~4. <span class="prompt-blue">不可重複用語、用語呼應表情、不可有【】符號、不可使用表情符號。</span>
+• 5. <span class="prompt-blue">[文字色彩規範] 安全暖色譜漸層（乾燥玫瑰粉、奶油蜜桃、杏橙、薰衣草紫、溫暖金黃），嚴禁綠/青/萊姆/藍綠與純黑。</span>
+• 6. <span class="prompt-blue">每張貼圖的文字請使用各自不同的顏色，避免全部用同一種配色。</span>
+
+<span class="text-white font-bold">[視覺設計規範]</span>
+• 雙層描邊：<span class="prompt-blue">主角與文字外圍需具備「細薄黑邊內層」＋「厚度適中圓滑白色外框」。</span>
+• 排版比例：<span class="prompt-blue">${escapeHtml(modeRule)}</span>
+• 字型風格：<span class="prompt-tag">【可愛 Q 版 Pop Art 字型】</span>
+
+<span class="text-white font-bold">[創意修改區]</span>
+• 內容模式：<span class="prompt-tag">【${escapeHtml(state.mode)}】</span>
+• 主題內容：<span class="prompt-tag">【${escapeHtml(phrases)}】</span>
+• 表情參考：<span class="prompt-tag">【${escapeHtml(state.expressions)}】</span>
+• 畫風選擇：<span class="prompt-tag">【${escapeHtml(styleDesc)}】</span>
+
+<span class="text-white font-bold">[輸出格式總結]</span>
+• 格式明細：<span class="prompt-blue">一張 2560x1664 大圖，4橫排 × 5直欄，共 20 個貼圖，背景 #00FF00，無格線，保留 10px 邊距。</span>`;
+    }
+
+    // =========================================================================
+    // 4. Image Upload, Draggable Grid Lines (X/Y), 5x4 Split & Chroma Key
+    // =========================================================================
+    function handleFileUpload(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          state.uploadedImage = img;
+          state.isAutoCentered = false;
+          const warning = document.getElementById('dimWarning');
+          if (img.width !== 2560 || img.height !== 1664) {
+            warning.classList.remove('hidden');
+            document.getElementById('dimWarningText').textContent =
+              `目前尺寸：${img.width} × ${img.height} px（建議 2560 × 1664 px）。仍可強制切圖，或複製指令讓 Gemini 重新調整。`;
+          } else {
+            warning.classList.add('hidden');
+          }
+
+          document.getElementById('imageMetaText').textContent =
+            `檔名：${file.name} ｜ 原始尺寸：${img.width} × ${img.height} px ｜ 已載入預覽，點擊「開始切割 (20格)」進行分割`;
+
+          // Show uploaded image inside dropZone with draggable grid lines
+          document.getElementById('uploadPromptUI').classList.add('hidden');
+          document.getElementById('uploadedPreviewUI').classList.remove('hidden');
+          document.getElementById('uploadedPreviewImg').src = e.target.result;
+          document.getElementById('dropZone').classList.remove('cursor-pointer');
+          resetGridLines();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetGridLines() {
+      state.gridX = [0.2, 0.4, 0.6, 0.8];
+      state.gridY = [0.25, 0.5, 0.75];
+      renderGridLines();
+    }
+
+    function renderGridLines() {
+      const layer = document.getElementById('gridLinesLayer');
+      layer.innerHTML = '';
+
+      // Vertical lines (X)
+      state.gridX.forEach((pct, i) => {
+        const line = document.createElement('div');
+        line.className = 'grid-line-v';
+        line.style.left = `${pct * 100}%`;
+        makeLineDraggable(line, 'x', i);
+        layer.appendChild(line);
+      });
+
+      // Horizontal lines (Y)
+      state.gridY.forEach((pct, i) => {
+        const line = document.createElement('div');
+        line.className = 'grid-line-h';
+        line.style.top = `${pct * 100}%`;
+        makeLineDraggable(line, 'y', i);
+        layer.appendChild(line);
+      });
+    }
+
+    function makeLineDraggable(el, axis, index) {
+      const onStart = (startEvent) => {
+        startEvent.preventDefault();
+        startEvent.stopPropagation();
+        const container = document.getElementById('gridLinesLayer');
+        const rect = container.getBoundingClientRect();
+
+        const onMove = (moveEvent) => {
+          const clientX = moveEvent.touches ? moveEvent.touches[0].clientX : moveEvent.clientX;
+          const clientY = moveEvent.touches ? moveEvent.touches[0].clientY : moveEvent.clientY;
+          if (axis === 'x') {
+            let pct = (clientX - rect.left) / rect.width;
+            const min = index === 0 ? 0.05 : state.gridX[index - 1] + 0.05;
+            const max = index === state.gridX.length - 1 ? 0.95 : state.gridX[index + 1] - 0.05;
+            pct = Math.max(min, Math.min(max, pct));
+            state.gridX[index] = pct;
+            el.style.left = `${pct * 100}%`;
+          } else {
+            let pct = (clientY - rect.top) / rect.height;
+            const min = index === 0 ? 0.05 : state.gridY[index - 1] + 0.05;
+            const max = index === state.gridY.length - 1 ? 0.95 : state.gridY[index + 1] - 0.05;
+            pct = Math.max(min, Math.min(max, pct));
+            state.gridY[index] = pct;
+            el.style.top = `${pct * 100}%`;
+          }
+        };
+
+        const onEnd = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onEnd);
+          window.removeEventListener('touchmove', onMove);
+          window.removeEventListener('touchend', onEnd);
+        };
+
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onEnd);
+      };
+
+      el.addEventListener('mousedown', onStart);
+      el.addEventListener('touchstart', onStart, { passive: false });
+    }
+
+    function startCutting() {
+      if (!state.uploadedImage) {
+        showToast('請先上傳貼圖原始檔！');
+        return;
+      }
+      // Update Stepper UI
+      document.getElementById('stepBadge2').classList.replace('text-slate-400', 'text-white');
+      document.getElementById('stepBadge2').querySelector('span').classList.replace('bg-[#abd1c6]/30', 'bg-[#f9bc60]');
+      document.getElementById('stepBadge2').querySelector('span').classList.replace('text-slate-300', 'text-[#004643]');
+      document.getElementById('stepBadge3').classList.replace('text-slate-400', 'text-white');
+      document.getElementById('stepBadge3').querySelector('span').classList.replace('bg-[#abd1c6]/30', 'bg-[#f9bc60]');
+      document.getElementById('stepBadge3').querySelector('span').classList.replace('text-slate-300', 'text-[#004643]');
+
+      document.getElementById('workspaceSection').classList.remove('hidden');
+      reprocessStickers();
+      document.getElementById('workspaceSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast('已完成 20 格貼圖切割與去背！');
+    }
+
+    function autoCenterAllStickers() {
+      state.isAutoCentered = true;
+      reprocessStickers();
+      showToast('已將所有 20 張貼圖自動置中對齊！');
+    }
+
+    // Bounding Box Detection: find non-transparent pixels and redraw centered
+    function centerCanvasContent(canvas) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+
+      let minX = w, minY = h, maxX = 0, maxY = 0;
+      let found = false;
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const alpha = data[(y * w + x) * 4 + 3];
+          if (alpha > 15) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+            found = true;
+          }
+        }
+      }
+
+      if (!found) return canvas;
+
+      const contentW = maxX - minX + 1;
+      const contentH = maxY - minY + 1;
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      const outCtx = out.getContext('2d');
+      const destX = Math.round((w - contentW) / 2);
+      const destY = Math.round((h - contentH) / 2);
+      outCtx.drawImage(canvas, minX, minY, contentW, contentH, destX, destY, contentW, contentH);
+      return out;
+    }
+
+    function reprocessStickers() {
+      const img = state.uploadedImage;
+      if (!img) return;
+
+      const xBounds = [0, ...state.gridX, 1];
+      const yBounds = [0, ...state.gridY, 1];
+      const enableKey = document.getElementById('enableChromaKey').checked;
+      const tolerance = parseInt(document.getElementById('toleranceSlider').value, 10);
+      const smoothness = parseInt(document.getElementById('smoothnessSlider').value, 10) || 0;
+      const enableDespill = document.getElementById('enableDespill').checked;
+      const startIndex = parseInt(document.getElementById('startIndexInput').value, 10) || 1;
+
+      const grid = document.getElementById('stickersGrid');
+      grid.innerHTML = '';
+      state.currentStickers = [];
+
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 5; c++) {
+          const idx = r * 5 + c;
+          const fileNum = String(startIndex + idx).padStart(2, '0');
+
+          const sx = xBounds[c] * img.width;
+          const sy = yBounds[r] * img.height;
+          const sw = (xBounds[c + 1] - xBounds[c]) * img.width;
+          const sh = (yBounds[r + 1] - yBounds[r]) * img.height;
+
+          let canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(sw));
+          canvas.height = Math.max(1, Math.round(sh));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+          // #00FF00 Chroma Key Removal with Smoothness & Despill
+          if (enableKey) {
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imgData.data;
+            const threshold = tolerance * 0.5;
+            const feather = Math.max(1, smoothness);
+
+            for (let i = 0; i < data.length; i += 4) {
+              const red = data[i];
+              const green = data[i + 1];
+              const blue = data[i + 2];
+              const maxRB = Math.max(red, blue);
+              const greenExcess = green - maxRB;
+
+              if (green > 90 && greenExcess > threshold) {
+                data[i + 3] = 0;
+              } else if (smoothness > 0 && green > 70 && greenExcess > threshold - feather) {
+                const factor = (threshold - greenExcess) / feather;
+                data[i + 3] = Math.round(data[i + 3] * Math.max(0, Math.min(1, factor)));
+              }
+
+              // Despill: clamp green channel to eliminate green halo on edges
+              if (enableDespill && data[i + 3] > 0 && green > maxRB) {
+                data[i + 1] = Math.round((maxRB + green) * 0.5);
+              }
+            }
+            ctx.putImageData(imgData, 0, 0);
+          }
+
+          if (state.isAutoCentered) {
+            canvas = centerCanvasContent(canvas);
+          }
+
+          const dataUrl = canvas.toDataURL('image/png');
+          state.currentStickers.push({ fileNum, dataUrl });
+
+          const card = document.createElement('div');
+          card.className = 'bg-[#002e2c] rounded-xl border border-[#abd1c6]/40 p-3 flex flex-col gap-2.5';
+
+          const preview = document.createElement('div');
+          preview.className = 'checkerboard rounded-lg overflow-hidden aspect-[5/4] flex items-center justify-center border border-[#abd1c6]/30';
+          const previewImg = document.createElement('img');
+          previewImg.src = dataUrl;
+          previewImg.alt = `Sticker ${fileNum}`;
+          previewImg.className = 'max-w-full max-h-full object-contain';
+          preview.appendChild(previewImg);
+
+          const meta = document.createElement('div');
+          meta.className = 'flex items-center justify-between text-xs';
+          meta.innerHTML = `<span class="font-mono font-bold text-slate-300">${fileNum}.png</span>`;
+
+          const downloadBtn = document.createElement('a');
+          downloadBtn.href = dataUrl;
+          downloadBtn.download = `${fileNum}.png`;
+          downloadBtn.textContent = '下載';
+          downloadBtn.className = 'text-sky-400 hover:underline font-medium';
+          meta.appendChild(downloadBtn);
+
+          const tags = document.createElement('div');
+          tags.className = 'grid grid-cols-2 gap-1.5';
+
+          // Main / Tab 標籤顏色維持原本設定
+          const mainBtn = document.createElement('button');
+          mainBtn.textContent = 'Main';
+          mainBtn.className = state.mainIndex === idx
+            ? 'py-1 rounded-md text-xs font-bold bg-[#06C755] text-white'
+            : 'py-1 rounded-md text-xs font-medium bg-[#161f2c] text-slate-400 border border-[#243044] hover:text-white';
+          mainBtn.onclick = () => {
+            state.mainIndex = idx;
+            reprocessStickers();
+            showToast(`已設定 ${fileNum}.png 為 Main 封面圖`);
+          };
+
+          const tabBtn = document.createElement('button');
+          tabBtn.textContent = 'Tab';
+          tabBtn.className = state.tabIndex === idx
+            ? 'py-1 rounded-md text-xs font-bold bg-blue-600 text-white'
+            : 'py-1 rounded-md text-xs font-medium bg-[#161f2c] text-slate-400 border border-[#243044] hover:text-white';
+          tabBtn.onclick = () => {
+            state.tabIndex = idx;
+            reprocessStickers();
+            showToast(`已設定 ${fileNum}.png 為 Tab 標籤圖`);
+          };
+
+          tags.appendChild(mainBtn);
+          tags.appendChild(tabBtn);
+
+          card.appendChild(preview);
+          card.appendChild(meta);
+          card.appendChild(tags);
+          grid.appendChild(card);
+        }
+      }
+    }
+
+    async function downloadAllZip() {
+      if (!state.currentStickers.length) {
+        showToast('請先切割貼圖後再下載 ZIP！');
+        return;
+      }
+      if (typeof JSZip === 'undefined') {
+        showToast('JSZip 載入中，請稍後再試');
+        return;
+      }
+
+      const zip = new JSZip();
+      state.currentStickers.forEach(({ fileNum, dataUrl }) => {
+        const base64 = dataUrl.split(',')[1];
+        zip.file(`${fileNum}.png`, base64, { base64: true });
+      });
+
+      const mainSticker = state.currentStickers[state.mainIndex];
+      const tabSticker = state.currentStickers[state.tabIndex];
+      if (mainSticker) zip.file('main.png', mainSticker.dataUrl.split(',')[1], { base64: true });
+      if (tabSticker) zip.file('tab.png', tabSticker.dataUrl.split(',')[1], { base64: true });
+
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `line_stickers_pack_${new Date().getTime()}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已開始下載完整 ZIP（含 20 張貼圖與 Main / Tab）！');
+    }
+
+    // =========================================================================
+    // 5. Clipboard & Toast Utilities (Uses document.execCommand for iFrame safety)
+    // =========================================================================
+    function copyTextToClipboard(text, message) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(message);
+      } catch (err) {
+        showToast('複製失敗，請手動選取文字複製');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function copyFullPrompt() {
+      const { plainText } = getPromptData();
+      copyTextToClipboard(plainText, '已複製 5×4 貼圖 Prompt！請前往 Gemini 貼上');
+      const btn = document.getElementById('copyPromptBtn');
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<span>✓ 已複製！前往 Gemini 貼上</span>';
+      btn.classList.replace('bg-[#fffffe]', 'bg-[#f9bc60]');
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+        btn.classList.replace('bg-[#f9bc60]', 'bg-[#fffffe]');
+      }, 2500);
+    }
+
+    function copyFixPrompt(type) {
+      const fixes = {
+        ratio: '請維持相同的角色與 20 句貼圖內容，但將畫布強制調整為 2560 × 1664 px 的橫向矩形（5 欄 × 4 列），並確保每一格貼圖四周都有充足的 #00FF00 綠色留白，不要裁切到任何貼圖的白色外框或文字。',
+        grid: '請移除圖片中所有的黑色/白色格線、分隔線與貼圖底下的投影陰影，將整個背景替換為完全均勻、無漸層的純亮綠色（#00FF00）。',
+        spill: '請加厚每一張貼圖與文字最外圈的純白色圓滑外框（die-cut border），並降低環境光反射，讓主體與 #00FF00 綠幕背景之間有非常銳利且乾淨的白色隔離帶。'
+      };
+      copyTextToClipboard(fixes[type], '已複製修正指令！');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

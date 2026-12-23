@@ -101,7 +101,8 @@
             { id: "ipas-ai-planner-exam-system", name: "iPAS AI考試系統" },
             { id: "portable-voice-learning", name: "語言學習" },
             { id: "education & learning", name: "打字練習" },
-            { id: "taiwan-food-map", name: "台灣美食地圖" }
+            { id: "taiwan-food-map", name: "台灣美食地圖" },
+            { id: "web-tools", name: "網頁工具" }
         ];
 
         /**
@@ -541,7 +542,21 @@
                 views: "10 次觀看",
                 watched: false,
                 hidden: false
-            }    
+            } 
+            {
+                id: "vid-32",
+                category: "web-tools",
+                title: "LINE貼圖自動化助手1.0",
+                imageUrl: "./web-tools/ntpc-food-map-cover.jpeg",
+                linkUrl: "./web-tools/line-sticker-maker-1.0.html",
+                duration: "",
+                tag: "網頁工具",
+                tagStyle: "black",
+                status: "已發布",
+                views: "10 次觀看",
+                watched: false,
+                hidden: false
+            }  
         ];
     </script>
 
@@ -1030,6 +1045,11 @@
                 // 9. 台灣美食地圖 -> 灰色
                 if (tag === '台灣美食地圖' || style === 'gray') {
                     return 'bg-slate-600 text-white';
+                }
+
+                // 10. 網頁工具 -> 黑色
+                if (tag === '網頁工具' || style === 'black') {
+                    return 'bg-black-600 text-white';
                 }
 
                 // 預設顏色（若未來有新增未定義的分類）

@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LINE 動態貼圖提示詞生成器 1.0｜安賽爾's日常筆記</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Inter 與 JetBrains Mono 字型 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+                    },
+                    colors: {
+                        slateBase: '#55423d',
+                        cardDark: '#fffffe',
+                        cardDeep: '#fff3ec',
+                        borderLine: '#fff3ec',
+                        textPrimary: '#F8FAFC',
+                        textBody: '#CBD5E1',
+                        textMuted: '#94A3B8',
+                        accentEmerald: '#10B981',
+                        accentIndigo: '#6366F1',
+                        accentAmber: '#F97316',
+                        cocoa: '#55423d',
+                        rosePink: '#e78fb3',
+                        peachCream: '#fff3ec',
+                        ivoryWhite: '#fffffe'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 深焙可可棕捲軸與基礎設定 */
+        body {
+            background-color: #55423d;
+            color: #CBD5E1;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* 避免固定導覽列遮擋錨點標題 */
+        section[id] {
+            scroll-margin-top: 5.5rem;
+        }
+        /* 文字編輯區與預覽區捲軸 */
+        textarea::-webkit-scrollbar,
+        pre::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        textarea::-webkit-scrollbar-track,
+        pre::-webkit-scrollbar-track {
+            background: #fff3ec;
+        }
+        textarea::-webkit-scrollbar-thumb,
+        pre::-webkit-scrollbar-thumb {
+            background: #e78fb3;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slateBase text-textBody font-sans min-h-screen flex flex-col">
+
+    <!-- 頂部固定快速錨點導覽列 -->
+    <header class="sticky top-0 z-50 bg-slateBase/95 backdrop-blur border-b border-borderLine">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 min-h-[4.5rem] py-2.5 flex items-center justify-between gap-4">
+            <!-- 頂部品牌 Logo 與雙標識別 -->
+            <a href="#top" class="flex flex-col gap-1 min-w-0 group" aria-label="回到頂部">
+                <!-- 主標行：圓角方格網格 SVG 圖示 + 主標題 -->
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-5 rounded bg-cardDeep border border-borderLine flex items-center justify-center shrink-0">
+                        <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                        </svg>
+                    </span>
+                    <span class="text-sm font-bold text-textPrimary tracking-tight leading-none truncate">
+                        LINE 動態貼圖提示詞生成器 1.0
+                    </span>
+                </div>
+                <!-- 副標行：圓圈 Logo 徽章 + 副標題 -->
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-4 flex items-center justify-center shrink-0">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="#10B981" stroke-width="2.4"></circle>
+                            <circle cx="12" cy="12" r="4" fill="#F97316"></circle>
+                        </svg>
+                    </span>
+                    <span class="text-[11px] text-textMuted leading-none truncate">
+                        安賽爾's日常筆記 | 飆速製作 Line 動態貼圖提示詞實驗室
+                    </span>
+                </div>
+            </a>
+
+            <!-- 快速錨點導覽連結 -->
+            <nav class="hidden md:flex items-center gap-1 shrink-0" aria-label="主要導覽">
+                <a href="#prompt-console" class="px-3 py-1.5 rounded-md text-xs font-medium text-textBody hover:text-textPrimary hover:bg-rosePink transition-colors">提示詞控制台</a>
+                <a href="#flow-settings" class="px-3 py-1.5 rounded-md text-xs font-medium text-textBody hover:text-textPrimary hover:bg-rosePink transition-colors">Flow 影片設定</a>
+                <a href="#troubleshooting" class="px-3 py-1.5 rounded-md text-xs font-medium text-textBody hover:text-textPrimary hover:bg-rosePink transition-colors">常見狀況排解</a>
+                <a href="#template-library" class="px-3 py-1.5 rounded-md text-xs font-medium text-textBody hover:text-textPrimary hover:bg-rosePink transition-colors">完整範本庫</a>
+            </nav>
+
+            <!-- 行動版快捷按鈕 -->
+            <div class="md:hidden flex items-center gap-1.5 shrink-0">
+                <a href="#prompt-console" class="px-2.5 py-1.5 rounded text-xs font-medium bg-cardDark border border-borderLine text-textPrimary whitespace-nowrap hover:bg-rosePink">控制台</a>
+                <a href="#flow-settings" class="px-2.5 py-1.5 rounded text-xs font-medium bg-cardDark border border-borderLine text-textBody whitespace-nowrap hover:bg-rosePink">設定</a>
+                <a href="#template-library" class="px-2.5 py-1.5 rounded text-xs font-medium bg-cardDark border border-borderLine text-textBody whitespace-nowrap hover:bg-rosePink">範本</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main id="top" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-16">
+
+        <!-- Hero 區主副標題 -->
+        <div class="border-b border-borderLine pb-8">
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-cardDeep border border-borderLine text-xs font-medium text-emerald-400 mb-4">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3v18"></path>
+                    <path d="M3 12h18"></path>
+                </svg>
+                <span>5x4 網格｜人物／動物／吉祥物通用｜強制文字連動彈跳｜4 秒無縫循環</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-bold text-textPrimary tracking-tight mb-3">
+                一鍵生成Google Flow 動態貼圖指令
+            </h1>
+            <p class="text-sm sm:text-base text-textMuted max-w-none leading-relaxed">
+                專為「<span class="text-orange-400 font-semibold">步驟 A：Gemini 讀圖建試算表</span> → <span class="text-emerald-400 font-semibold">步驟 B：Google Flow 生成 16:9 影片</span> → 自動切圖轉 APNG」工作流打造。已內建強制文字動畫連動指令，點擊右上方步驟按鈕即可自動切換勾選項目與預覽指令。
+            </p>
+        </div>
+
+        <!-- 區塊一：AI 提示詞控制台（核心互動區） -->
+        <section id="prompt-console" class="space-y-6">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div>
+                    <div class="text-xs font-mono text-indigo-400 uppercase tracking-wider mb-1">Section 01</div>
+                    <h2 class="text-xl sm:text-2xl font-semibold text-textPrimary tracking-tight">AI 提示詞控制台</h2>
+                </div>
+
+                <!-- 右上角雙步驟聯動切換按鈕組 + 動態引導說明 -->
+                <div class="flex flex-col lg:items-end gap-2">
+                    <div class="inline-flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-cardDeep border border-borderLine" role="group" aria-label="工作流程步驟切換">
+                        <!-- 步驟 A 按鈕 -->
+                        <button type="button" id="step-a-btn"
+                            class="px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-ivoryWhite text-slate-900 hover:bg-peachCream shadow-sm border border-peachCream">
+                            <span class="w-2 h-2 rounded-full bg-rosePink"></span>
+                            <span>步驟 A｜Gemini 讀圖產表</span>
+                        </button>
+                        <!-- 步驟 B 按鈕 -->
+                        <button type="button" id="step-b-btn"
+                            class="px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-rosePink text-white hover:bg-rosePink/90 shadow-sm ring-2 ring-rosePink/50">
+                            <span class="w-2 h-2 rounded-full bg-ivoryWhite"></span>
+                            <span>步驟 B｜Google Flow 生影</span>
+                        </button>
+                    </div>
+                    <p id="step-guide-text" class="text-xs font-medium text-emerald-400">
+                        「步驟 B」：已自動勾選 Flow 執行模組，請選擇動態模式後複製貼入 Google Flow。
+                    </p>
+                </div>
+            </div>
+
+            <div class="bg-cardDark border border-borderLine rounded-xl overflow-hidden">
+                <!-- 頂部動態模式切換列 -->
+                <div id="mode-selector-bar" class="p-4 sm:p-5 bg-cardDeep border-b border-borderLine flex flex-col gap-3 transition-opacity">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-medium text-textMuted uppercase tracking-wider">選擇 Flow 動態模式（切換時會同步優化「強制文字動畫」與「動態段落」）</span>
+                        <span class="text-[11px] font-mono text-emerald-400 hidden sm:inline">推薦使用「依表混搭」配合 Gemini 分配表</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" role="tablist" aria-label="動態模式選擇">
+                        <!-- 依表混搭 -->
+                        <button type="button" data-mode="mode_mixed" data-color="emerald" role="tab" aria-selected="true"
+                            class="mode-btn px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 bg-rosePink text-white shadow-sm ring-2 ring-rosePink/60">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                            </svg>
+                            <span>依表混搭｜模式一～三</span>
+                        </button>
+                        <!-- 模式一 -->
+                        <button type="button" data-mode="mode1" data-color="blue" role="tab" aria-selected="false"
+                            class="mode-btn px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 bg-ivoryWhite text-slate-900 hover:bg-peachCream border border-peachCream">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <path d="M9 12h6"></path>
+                            </svg>
+                            <span>模式一｜溫馨日常</span>
+                        </button>
+                        <!-- 模式二 -->
+                        <button type="button" data-mode="mode2" data-color="brightOrange" role="tab" aria-selected="false"
+                            class="mode-btn px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 bg-ivoryWhite text-slate-900 hover:bg-peachCream border border-peachCream">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 17l6-6 4 4 6-6"></path>
+                                <path d="M14 9h6v6"></path>
+                            </svg>
+                            <span>模式二｜活潑歡樂</span>
+                        </button>
+                        <!-- 模式三 -->
+                        <button type="button" data-mode="mode3" data-color="purple" role="tab" aria-selected="false"
+                            class="mode-btn px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 bg-ivoryWhite text-slate-900 hover:bg-peachCream border border-peachCream">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 21s-6-4.35-9-8.5C1.2 9.9 2.6 6 6.5 6c2 0 3.5 1 4.5 2.5C12 7 13.5 6 15.5 6 19.4 6 20.8 9.9 19 12.5 16 16.65 12 21 12 21z"></path>
+                            </svg>
+                            <span>模式三｜誇張情緒</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 控制台主體：左側模組編輯 / 右側即時預覽 -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-borderLine">
+                    <!-- 左側：可開關與即時編輯的模組欄位 -->
+                    <div class="lg:col-span-6 p-4 sm:p-6 space-y-4 bg-cardDark">
+                        <!-- 模組 0：Gemini 讀圖與試算表指令 -->
+                        <div id="card-task" class="bg-cardDeep border border-borderLine rounded-lg p-4 space-y-2.5 transition-all">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="toggle-task" class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input id="toggle-task" type="checkbox" class="module-toggle w-4 h-4 rounded border-borderLine bg-cardDark focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#e78fb3]">
+                                    <span class="text-xs font-semibold text-orange-400">Gemini 讀圖與試算表指令</span>
+                                </label>
+                                <span class="px-2 py-0.5 rounded bg-orange-600 text-white text-[10px] font-bold tracking-wide">產表專用</span>
+                            </div>
+                            <textarea id="input-task" rows="6"
+                                class="module-input w-full bg-slateBase border border-borderLine rounded-md px-3 py-2 text-xs text-textBody font-sans leading-relaxed focus:outline-none focus:border-rosePink transition-colors resize-y opacity-45">請先仔細辨識我上傳的 5x4 網格貼圖（共 20 張，角色可能為人物、動物或原創吉祥物），依圖片「由左至右、由上至下」（第 1～4 列，每列 5 張，編號 R1-C1 至 R4-C5）建立 Markdown 表格（方便複製貼上至試算表）。
+表格必須包含以下欄位：
+1. 編號（R1-C1 ～ R4-C5）
+2. 原圖文字（請精準辨識圖片上的繁體中文文字）
+3. 建議模式（從「模式一｜溫馨日常」「模式二｜活潑歡樂」「模式三｜誇張情緒」中擇一分配，確保每格表情與動作不重複、可依情緒混搭）
+4. 4 秒動態與文字連動建議（繁體中文提示詞，需描述臉部表情、肢體／手部或耳朵尾巴等符合該角色的微幅動作、文字配合情緒的微幅彈跳或光暈，以及緊貼角色且嚴禁跨格的小情境物件如熱氣、星星、愛心、汗滴、煙霧）
+
+請在表格下方額外附上一小段 120 字以內的「Google Flow 混搭英文摘要」，依上表將各格編號歸類進 Mode 1 / Mode 2 / Mode 3，內容不可出現表格或 Markdown 語法。</textarea>
+                        </div>
+
+                        <!-- 模組 1：專案目標 -->
+                        <div id="card-goal" class="bg-cardDeep border border-borderLine rounded-lg p-4 space-y-2.5 transition-all">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="toggle-goal" class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input id="toggle-goal" type="checkbox" checked class="module-toggle w-4 h-4 rounded border-borderLine bg-cardDark focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#e78fb3]">
+                                    <span class="text-xs font-semibold text-emerald-400">專案目標</span>
+                                </label>
+                                <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold tracking-wide">預設開啟</span>
+                            </div>
+                            <textarea id="input-goal" rows="2"
+                                class="module-input w-full bg-slateBase border border-borderLine rounded-md px-3 py-2 text-xs text-textBody font-sans leading-relaxed focus:outline-none focus:border-rosePink transition-colors resize-y">LINE 動態貼圖 4 秒無縫循環影格素材（基於參考圖 5x4 網格共 20 張貼圖，人物／動物／吉祥物通用）</textarea>
+                        </div>
+
+                        <!-- 模組 2：鏡頭與版面鐵律（更新為優化精煉版英文指令） -->
+                        <div id="card-rules" class="bg-cardDeep border border-borderLine rounded-lg p-4 space-y-2.5 transition-all">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="toggle-rules" class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input id="toggle-rules" type="checkbox" checked class="module-toggle w-4 h-4 rounded border-borderLine bg-cardDark focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#e78fb3]">
+                                    <span class="text-xs font-semibold text-emerald-400">鏡頭與版面鐵律</span>
+                                </label>
+                                <span class="text-[11px] font-mono text-textMuted">LOCKED ・ #00FF00</span>
+                            </div>
+                            <textarea id="input-rules" rows="5"
+                                class="module-input w-full bg-slateBase border border-borderLine rounded-md px-3 py-2 text-xs text-textBody font-mono leading-relaxed focus:outline-none focus:border-rosePink transition-colors resize-y">Locked static camera, fixed 5x4 grid layout matching the reference image with zero edge cropping. Every single sticker and its Traditional Chinese caption stays inside its own cell with thick white die-cut borders and zero cross-cell bleeding. Pure flat chroma key green background (#00FF00), no shadows, no gradients. Seamless 4-second loop.</textarea>
+                        </div>
+
+                        <!-- 模組 3：強制文字動畫｜每格必動（更新為終極強化版文字連動指令，並支援字體防糊開關） -->
+                        <div id="card-text" class="bg-cardDeep border border-borderLine rounded-lg p-4 space-y-2.5 transition-all">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="toggle-text" class="flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input id="toggle-text" type="checkbox" checked class="module-toggle w-4 h-4 rounded border-borderLine bg-cardDark focus:ring-0 focus:ring-offset-0 cursor-pointer accent-[#e78fb3]">
+                                    <span class="text-xs font-semibold text-emerald-400">強制文字動畫｜每格必動</span>
+                                </label>
+                                <label for="toggle-anti-blur" class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded bg-slateBase border border-borderLine text-[10px] font-mono text-indigo-300 hover:border-rosePink transition-colors" title="勾選後自動移除 squash-and-stretch，保持中文字體筆畫銳利">
+                                    <input id="toggle-anti-blur" type="checkbox" class="w-3 h-3 rounded cursor-pointer accent-[#e78fb3]">
+                                    <span>字體防糊開關</span>
+                                </label>
+                            </div>
+                            <textarea id="input-text" rows="4"
+                                class="module-input w-full bg-slateBase border border-borderLine rounded-md px-3 py-2 text-xs text-textBody font-mono leading-relaxed focus:outline-none focus:border-rosePink transition-colors resize-y">Mandatory animated typography in ALL 20 cells: Every cell's Traditional Chinese text must actively bounce, pop, squash-and-stretch, and tilt rhythmically in sync with the character's movement, rather than staying static. Keep Chinese strokes crisp and readable while moving as a whole sticker element.</textarea>
+                        </div>
+                    </div>
+
+                    <!-- 右側：即時預覽區與三按鈕單行並排操作列 -->
+                    <div class="lg:col-span-6 p-4 sm:p-6 flex flex-col justify-between bg-cardDeep gap-4">
+                        <div class="space-y-3 flex-1 flex flex-col">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-2">
+                                    <svg id="preview-terminal-icon" class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline points="4 17 10 11 4 5"></polyline>
+                                        <line x1="12" y1="19" x2="20" y2="19"></line>
+                                    </svg>
+                                    <span id="preview-header-title" class="text-xs font-semibold text-textPrimary">Google Flow 執行提示詞即時預覽</span>
+                                </div>
+                                <span id="active-mode-badge" class="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold">依表混搭｜模式一～三</span>
+                            </div>
+
+                            <pre id="prompt-preview" class="flex-1 min-h-[300px] max-h-[580px] overflow-y-auto bg-slateBase border border-borderLine rounded-lg p-4 text-xs text-textPrimary font-mono leading-relaxed whitespace-pre-wrap break-words"></pre>
+                        </div>
+
+                        <!-- AI 提示詞控制台右下角：三按鈕單行並排與色彩語意 -->
+                        <div class="space-y-3 pt-3 border-t border-borderLine">
+                            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                                <!-- 按鈕 1：複製 Google Flow 執行指令 -->
+                                <button type="button" id="copy-main-btn"
+                                    class="flex-1 min-w-0 px-3 py-2.5 rounded-lg text-xs font-bold bg-rosePink text-white hover:bg-rosePink/90 transition-all flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap">
+                                    <svg class="w-3.5 h-3.5 copy-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                    </svg>
+                                    <span class="copy-label truncate">複製 Google Flow 執行指令</span>
+                                </button>
+                                <!-- 按鈕 2：前往Google Flow生成影片 -->
+                                <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener noreferrer"
+                                    class="px-3 py-2.5 rounded-lg text-xs font-bold bg-rosePink text-white hover:bg-rosePink/90 transition-all flex items-center justify-center gap-1.5 shrink-0 shadow-sm whitespace-nowrap">
+                                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                    </svg>
+                                    <span>前往Google Flow生成影片</span>
+                                </a>
+                                <!-- 按鈕 3：還原預設文字 -->
+                                <button type="button" id="reset-defaults-btn"
+                                    class="px-3 py-2.5 rounded-lg text-xs font-bold bg-ivoryWhite text-slate-900 border border-peachCream hover:bg-peachCream transition-all flex items-center justify-center shrink-0 shadow-sm whitespace-nowrap">
+                                    <span>還原預設文字</span>
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-textMuted">
+                                實戰小提醒：若實測文字彈跳過於劇烈導致筆畫微糊，可勾選上方「字體防糊開關」自動移除 <code class="text-indigo-300">squash-and-stretch</code>。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊二：Google Flow 16:9 影片製作選項 -->
+        <section id="flow-settings" class="space-y-6">
+            <div>
+                <div class="text-xs font-mono text-indigo-400 uppercase tracking-wider mb-1">Section 02</div>
+                <h2 class="text-xl sm:text-2xl font-semibold text-textPrimary tracking-tight">Google Flow 16:9 影片製作選項</h2>
+                <p class="text-sm text-textMuted mt-1">進入 Google Flow 建立 16:9 動態貼圖時，請依序核對以下必須選擇的參數項目（輸出後可直接匯入 LINE 動態貼圖生成助手 1.0）。</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- 左側：高對比數據卡片 -->
+                <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-cardDark border border-borderLine rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-textMuted uppercase tracking-wider">類型</span>
+                        <span class="text-base font-semibold text-textPrimary">影片</span>
+                    </div>
+                    <div class="bg-cardDark border border-borderLine rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-textMuted uppercase tracking-wider">輸入來源</span>
+                        <span class="text-base font-semibold text-textPrimary">素材</span>
+                    </div>
+                    <div class="bg-cardDark border border-borderLine rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-textMuted uppercase tracking-wider">畫面比例</span>
+                        <span class="text-base font-semibold text-emerald-400 font-mono">16:9</span>
+                    </div>
+                    <div class="bg-cardDark border border-borderLine rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-textMuted uppercase tracking-wider">模型</span>
+                        <span class="text-sm font-semibold text-textPrimary">Omni 1.2 Flash</span>
+                    </div>
+                    <div class="bg-cardDark border border-borderLine rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-textMuted uppercase tracking-wider">解析度</span>
+                        <span class="text-base font-semibold text-textPrimary font-mono">720p</span>
+                    </div>
+                    <div class="bg-cardDark border border-borderLine rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-textMuted uppercase tracking-wider">長度</span>
+                        <span class="text-base font-semibold text-textPrimary">4 秒</span>
+                    </div>
+                    <div class="bg-cardDark border border-borderLine rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-textMuted uppercase tracking-wider">數量</span>
+                        <span class="text-base font-semibold text-textPrimary font-mono">x 1</span>
+                    </div>
+                    <div class="bg-cardDeep border border-rosePink rounded-lg p-4 flex flex-col justify-between gap-2">
+                        <span class="text-[11px] font-medium text-violet-400 uppercase tracking-wider">點數提示</span>
+                        <span class="text-sm font-semibold text-textPrimary leading-snug">生成內容會使用 12 點</span>
+                    </div>
+                </div>
+
+                <!-- 右側：純 SVG 繪製的 Google Flow 設定面板示意圖 -->
+                <div class="lg:col-span-5 bg-cardDeep border border-borderLine rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-medium text-textPrimary">Flow 設定面板示意圖</span>
+                        <span class="text-[11px] font-mono text-textMuted">SVG Schematic</span>
+                    </div>
+                    <svg viewBox="0 0 360 330" class="w-full h-auto block" role="img" aria-label="Google Flow 16:9 影片製作選項示意圖">
+                        <rect x="1" y="1" width="358" height="328" rx="12" fill="#55423d" stroke="#fff3ec" stroke-width="1"/>
+                        <rect x="16" y="16" width="160" height="36" rx="8" fill="#fffffe" stroke="#fff3ec" stroke-width="1"/>
+                        <text x="96" y="39" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="Inter, Noto Sans TC, sans-serif">圖片</text>
+                        <rect x="184" y="16" width="160" height="36" rx="8" fill="#e78fb3" stroke="#fff3ec" stroke-width="1.5"/>
+                        <text x="264" y="39" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="Inter, Noto Sans TC, sans-serif">影片</text>
+
+                        <rect x="16" y="62" width="160" height="36" rx="8" fill="#fffffe" stroke="#fff3ec" stroke-width="1"/>
+                        <text x="96" y="85" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="Inter, Noto Sans TC, sans-serif">影格</text>
+                        <rect x="184" y="62" width="160" height="36" rx="8" fill="#e78fb3" stroke="#fff3ec" stroke-width="1.5"/>
+                        <text x="264" y="85" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="Inter, Noto Sans TC, sans-serif">素材</text>
+
+                        <rect x="16" y="108" width="160" height="40" rx="8" fill="#fffffe" stroke="#e78fb3" stroke-width="1.5"/>
+                        <rect x="66" y="120" width="16" height="10" rx="1.5" fill="none" stroke="#e78fb3" stroke-width="1.5"/>
+                        <text x="104" y="131" text-anchor="middle" fill="#F8FAFC" font-size="12" font-weight="600" font-family="JetBrains Mono, monospace">16:9</text>
+                        <rect x="184" y="108" width="160" height="40" rx="8" fill="#fffffe" stroke="#fff3ec" stroke-width="1"/>
+                        <rect x="242" y="118" width="8" height="14" rx="1.5" fill="none" stroke="#94A3B8" stroke-width="1.2"/>
+                        <text x="272" y="131" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="JetBrains Mono, monospace">9:16</text>
+
+                        <rect x="16" y="158" width="328" height="36" rx="8" fill="#fffffe" stroke="#e78fb3" stroke-width="1.5"/>
+                        <text x="32" y="181" fill="#F8FAFC" font-size="12" font-weight="600" font-family="Inter, sans-serif">Omni 1.2 Flash</text>
+                        <path d="M320 173l5 5 5-5" fill="none" stroke="#CBD5E1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+                        <rect x="16" y="204" width="160" height="34" rx="8" fill="#fffffe" stroke="#fff3ec" stroke-width="1"/>
+                        <text x="96" y="226" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="JetBrains Mono, monospace">360p</text>
+                        <rect x="184" y="204" width="160" height="34" rx="8" fill="#fffffe" stroke="#e78fb3" stroke-width="1.5"/>
+                        <text x="264" y="226" text-anchor="middle" fill="#F8FAFC" font-size="12" font-weight="600" font-family="JetBrains Mono, monospace">720p</text>
+
+                        <text x="16" y="258" fill="#94A3B8" font-size="11" font-family="Inter, Noto Sans TC, sans-serif">長度</text>
+                        <text x="344" y="258" text-anchor="end" fill="#F8FAFC" font-size="11" font-weight="600" font-family="Inter, Noto Sans TC, sans-serif">4 秒</text>
+                        <rect x="16" y="266" width="328" height="4" rx="2" fill="#fff3ec"/>
+                        <rect x="16" y="266" width="54" height="4" rx="2" fill="#e78fb3"/>
+                        <circle cx="70" cy="268" r="7" fill="#fffffe" stroke="#e78fb3" stroke-width="2"/>
+
+                        <rect x="16" y="284" width="76" height="28" rx="6" fill="#fffffe" stroke="#e78fb3" stroke-width="1.5"/>
+                        <text x="54" y="302" text-anchor="middle" fill="#F8FAFC" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace">x 1</text>
+                        <rect x="100" y="284" width="76" height="28" rx="6" fill="#fffffe" stroke="#fff3ec" stroke-width="1"/>
+                        <text x="138" y="302" text-anchor="middle" fill="#94A3B8" font-size="11" font-family="JetBrains Mono, monospace">x 2</text>
+                        <rect x="184" y="284" width="76" height="28" rx="6" fill="#fffffe" stroke="#fff3ec" stroke-width="1"/>
+                        <text x="222" y="302" text-anchor="middle" fill="#94A3B8" font-size="11" font-family="JetBrains Mono, monospace">x 3</text>
+                        <rect x="268" y="284" width="76" height="28" rx="6" fill="#fffffe" stroke="#fff3ec" stroke-width="1"/>
+                        <text x="306" y="302" text-anchor="middle" fill="#94A3B8" font-size="11" font-family="JetBrains Mono, monospace">x 4</text>
+                    </svg>
+                    <div class="mt-3 pt-3 border-t border-borderLine flex items-center justify-between text-xs">
+                        <span class="text-textMuted">點數消耗</span>
+                        <span class="font-medium text-textPrimary">生成內容會使用 12 點</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 區塊三：常見狀況與修正指令 -->
+        <section id="troubleshooting" class="space-y-6">
+            <div>
+                <div class="text-xs font-mono text-indigo-400 uppercase tracking-wider mb-1">Section 03</div>
+                <h2 class="text-xl sm:text-2xl font-semibold text-textPrimary tracking-tight">常見狀況與修正指令</h2>
+                <p class="text-sm text-textMuted mt-1">針對生成過程中的邊距裁切、鏡頭偏移與去背殘留問題，點擊按鈕一鍵複製對應修正指令。</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- 狀況 1 -->
+                <article class="bg-cardDark border border-borderLine rounded-xl p-5 flex flex-col justify-between gap-5">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-mono text-blue-400">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                                <rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"></rect>
+                            </svg>
+                            <span>狀況 1</span>
+                        </div>
+                        <h3 class="text-sm font-semibold text-textPrimary leading-snug">
+                            Flow 生成時上下綠背內縮、角色被切除
+                        </h3>
+                        <p class="text-xs text-textMuted leading-relaxed">
+                            底圖比例改為 16:9 並要求四周保留 10%～15% 純 #00FF00 綠幕安全邊距；文字帶微傾斜並緊貼角色白邊，可提升動態帶動文字搖擺的機率。
+                        </p>
+                    </div>
+                    <button type="button"
+                        data-copy-text="16:9 aspect ratio, keep 10% to 15% pure #00FF00 chroma key green safe margin around all four edges, zero cropping at the top or bottom edges."
+                        class="quick-copy-btn w-full px-3.5 py-2.5 rounded-lg text-xs font-bold bg-rosePink text-white hover:bg-rosePink/90 transition-colors flex items-center justify-center gap-2 shadow-sm">
+                        <svg class="w-3.5 h-3.5 copy-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span class="copy-label">複製邊距修正指令</span>
+                    </button>
+                </article>
+
+                <!-- 狀況 2 -->
+                <article class="bg-cardDark border border-borderLine rounded-xl p-5 flex flex-col justify-between gap-5">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-mono text-orange-400">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="2" y="6" width="14" height="12" rx="2"></rect>
+                                <path d="M16 10l6-3v10l-6-3z"></path>
+                            </svg>
+                            <span>狀況 2</span>
+                        </div>
+                        <h3 class="text-sm font-semibold text-textPrimary leading-snug">
+                            背景跟著放大偏移、鏡頭晃動
+                        </h3>
+                        <p class="text-xs text-textMuted leading-relaxed">
+                            在 Flow 加入 locked static camera, fixed 5x4 grid layout，鎖定每一格的角色位置。
+                        </p>
+                    </div>
+                    <button type="button"
+                        data-copy-text="Locked static camera, NO zoom, NO pan, NO camera movement, NO perspective shift. Fixed 5x4 grid layout matching the reference image with zero edge cropping."
+                        class="quick-copy-btn w-full px-3.5 py-2.5 rounded-lg text-xs font-bold bg-rosePink text-white hover:bg-rosePink/90 transition-colors flex items-center justify-center gap-2 shadow-sm">
+                        <svg class="w-3.5 h-3.5 copy-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span class="copy-label">複製固定鏡頭指令</span>
+                    </button>
+                </article>
+
+                <!-- 狀況 3 -->
+                <article class="bg-cardDark border border-borderLine rounded-xl p-5 flex flex-col justify-between gap-5">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-mono text-violet-400">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                                <polyline points="2 17 12 22 22 17"></polyline>
+                                <polyline points="2 12 12 17 22 12"></polyline>
+                            </svg>
+                            <span>狀況 3</span>
+                        </div>
+                        <h3 class="text-sm font-semibold text-textPrimary leading-snug">
+                            去背殘留綠邊或 APNG 超過 1MB
+                        </h3>
+                        <p class="text-xs text-textMuted leading-relaxed">
+                            底圖加厚白色貼紙外框防溢色；轉檔時將「畫格數」調降至 8～12 格、色彩壓縮設為 128 色或 64 色。
+                        </p>
+                    </div>
+                    <button type="button"
+                        data-copy-text="Add thick smooth white die-cut sticker border around every character and text on a pure flat chroma key green background (#00FF00) with no shadows or gradients."
+                        class="quick-copy-btn w-full px-3.5 py-2.5 rounded-lg text-xs font-bold bg-rosePink text-white hover:bg-rosePink/90 transition-colors flex items-center justify-center gap-2 shadow-sm">
+                        <svg class="w-3.5 h-3.5 copy-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span class="copy-label">複製加厚白邊指令</span>
+                    </button>
+                </article>
+            </div>
+        </section>
+
+        <!-- 區塊四：完整範本庫（四種模式獨立預覽卡片） -->
+        <section id="template-library" class="space-y-6">
+            <div>
+                <div class="text-xs font-mono text-indigo-400 uppercase tracking-wider mb-1">Section 04</div>
+                <h2 class="text-xl sm:text-2xl font-semibold text-textPrimary tracking-tight">完整 Flow 範本庫（終極強化版）</h2>
+                <p class="text-sm text-textMuted mt-1">收錄四份完整優化後的 Google Flow 動態貼圖提示詞（已內建對應模式的「強制文字動畫｜每格必動」段落，可直接貼入 Google Flow）。</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4" id="template-cards-container">
+                <!-- 由 JavaScript 動態渲染四張獨立範本卡片 -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾極簡置中版權宣告 -->
+    <footer class="border-t border-borderLine bg-cardDeep mt-12">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-center text-center text-xs text-textMuted">
+            <span>© 2026 安賽爾's日常筆記 | LINE Animated Sticker Prompt Lab</span>
+        </div>
+    </footer>
+
+    <!-- 全域 Toast 通知（取代 alert） -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+        <div id="toast-box" class="bg-cardDark border border-rosePink text-textPrimary text-xs font-medium px-4 py-2.5 rounded-lg flex items-center gap-2 shadow-lg">
+            <svg id="toast-icon" class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+            <span id="toast-message">已複製到剪貼簿</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 通用角色（人物、動物、吉祥物）預設模組資料（終極強化版提示詞）
+         */
+        const DEFAULT_MODULES = {
+            task: `請先仔細辨識我上傳的 5x4 網格貼圖（共 20 張，角色可能為人物、動物或原創吉祥物），依圖片「由左至右、由上至下」（第 1～4 列，每列 5 張，編號 R1-C1 至 R4-C5）建立 Markdown 表格（方便複製貼上至試算表）。
+表格必須包含以下欄位：
+1. 編號（R1-C1 ～ R4-C5）
+2. 原圖文字（請精準辨識圖片上的繁體中文文字）
+3. 建議模式（從「模式一｜溫馨日常」「模式二｜活潑歡樂」「模式三｜誇張情緒」中擇一分配，確保每格表情與動作不重複、可依情緒混搭）
+4. 4 秒動態與文字連動建議（繁體中文提示詞，需描述臉部表情、肢體／手部或耳朵尾巴等符合該角色的微幅動作、文字配合情緒的微幅彈跳或光暈，以及緊貼角色且嚴禁跨格的小情境物件如熱氣、星星、愛心、汗滴、煙霧）
+
+請在表格下方額外附上一小段 120 字以內的「Google Flow 混搭英文摘要」，依上表將各格編號歸類進 Mode 1 / Mode 2 / Mode 3，內容不可出現表格或 Markdown 語法。`,
+            goal: 'LINE 動態貼圖 4 秒無縫循環影格素材（基於參考圖 5x4 網格共 20 張貼圖，人物／動物／吉祥物通用）',
+            rules: 'Locked static camera, fixed 5x4 grid layout matching the reference image with zero edge cropping. Every single sticker and its Traditional Chinese caption stays inside its own cell with thick white die-cut borders and zero cross-cell bleeding. Pure flat chroma key green background (#00FF00), no shadows, no gradients. Seamless 4-second loop.',
+            text: "Mandatory animated typography in ALL 20 cells: Every cell's Traditional Chinese text must actively bounce, pop, squash-and-stretch, and tilt rhythmically in sync with the character's movement, rather than staying static. Keep Chinese strokes crisp and readable while moving as a whole sticker element."
+        };
+
+        /**
+         * 終極強化版四種 Flow 執行模式（各模式皆含專屬「強制文字動畫｜每格必動」與動態主指令）
+         */
+        const MODES = {
+            mode_mixed: {
+                id: 'mode_mixed',
+                label: '依表混搭｜模式一～三',
+                color: 'emerald',
+                textPrompt: "Mandatory animated typography in ALL 20 cells: Every cell's Traditional Chinese text must actively bounce, pop, squash-and-stretch, and tilt rhythmically in sync with the character's movement, rather than staying static. Keep Chinese strokes crisp and readable while moving as a whole sticker element.",
+                prompt: `Animate both the character AND the text together in all 20 cells simultaneously:
+- Mode 1 (Calm): Character breathes, blinks, and nods softly; the text smoothly floats up and down and pulses with a soft white-border glow.
+- Mode 2 (Upbeat): Character bounces cheerfully, winks, and waves; the text performs lively spring pop-bounces and playful side-to-side rocking.
+- Mode 3 (Emotional): Character reacts with blushing, shakes, tiny sweat drops, puff smoke, or tiny hearts kept tightly close; the text shakes rapidly or bounces excitedly with pulsing outline glow.
+Keep all effects compact inside each cell for clean auto-centering.`
+            },
+            mode1: {
+                id: 'mode1',
+                label: '模式一｜溫馨日常',
+                color: 'blue',
+                textPrompt: "Mandatory animated typography in ALL 20 cells: Every cell's Traditional Chinese text must actively float, bob, gently pulse, and tilt rhythmically in sync with the character's movement, rather than staying static. Keep Chinese strokes crisp and readable while moving as a whole sticker element.",
+                prompt: "Animate both the character AND the text together in all 20 cells with a warm, gentle rhythm: Characters perform soft breathing, natural blinking, warm smiles, and slow rhythmic nods; every cell's Traditional Chinese caption smoothly floats up and down, sways gently side-to-side, and pulses with a soft white-border glow. Keep all movements compact inside each cell for clean auto-centering."
+            },
+            mode2: {
+                id: 'mode2',
+                label: '模式二｜活潑歡樂',
+                color: 'brightOrange',
+                textPrompt: "Mandatory animated typography in ALL 20 cells: Every cell's Traditional Chinese text must actively bounce, pop, squash-and-stretch, and tilt rhythmically in sync with the character's movement, rather than staying static. Keep Chinese strokes crisp and readable while moving as a whole sticker element.",
+                prompt: "Animate both the character AND the text together in all 20 cells with high energy and upbeat rhythm: Characters perform cheerful body bounces, playful winking, lively hand waving, and joyful head tilts; every cell's Traditional Chinese caption executes energetic spring pop-bounces, elastic scale pulses, and rhythmic side-to-side rocking. Keep all movements compact inside each cell for clean auto-centering."
+            },
+            mode3: {
+                id: 'mode3',
+                label: '模式三｜誇張情緒',
+                color: 'purple',
+                textPrompt: "Mandatory animated typography in ALL 20 cells: Every cell's Traditional Chinese text must actively shake, bounce, pop, and pulse rhythmically in sync with the character's emotional reaction, rather than staying static. Keep Chinese strokes crisp and readable while moving as a whole sticker element.",
+                prompt: "Animate both the character AND the text together in all 20 cells with expressive comedic reactions: Characters show dramatic blushing, rapid micro-shakes, startled jumps, or exaggerated expressions accompanied by tiny sweat drops, puff smoke, or floating hearts kept tightly close to the body; every cell's Traditional Chinese caption vibrates rapidly, pops excitedly, or flashes with a strong pulsing white-border glow. Keep all mini effects compact inside each cell for clean auto-centering."
+            }
+        };
+
+        let currentStep = 'B'; // 'A' = Gemini 讀圖產表 | 'B' = Google Flow 生影
+        let currentModeKey = 'mode_mixed';
+        let toastTimer = null;
+
+        /**
+         * 套用字體防糊開關（移除 squash-and-stretch, 保留 bounce, pop, and tilt）
+         */
+        function applyAntiBlur(text, isAntiBlurEnabled) {
+            if (!isAntiBlurEnabled || !text) return text;
+            return text.replace(/squash-and-stretch,\s*/gi, '');
+        }
+
+        /**
+         * 顯示右下角輕量通知（不使用 alert）
+         */
+        function showToast(message, tone = 'emerald') {
+            const toast = document.getElementById('toast');
+            const toastBox = document.getElementById('toast-box');
+            const toastIcon = document.getElementById('toast-icon');
+            const toastMsg = document.getElementById('toast-message');
+            if (!toast || !toastMsg) return;
+
+            toastMsg.textContent = message;
+            const borderClass = 'border-rosePink';
+
+            const iconClass = tone === 'orange' || tone === 'brightOrange'
+                ? 'text-orange-400'
+                : tone === 'purple'
+                    ? 'text-violet-400'
+                    : tone === 'blue'
+                        ? 'text-blue-400'
+                        : 'text-emerald-400';
+
+            toastBox.className = `bg-cardDark text-textPrimary text-xs font-medium px-4 py-2.5 rounded-lg flex items-center gap-2 shadow-lg border ${borderClass}`;
+            toastIcon.className = `w-4 h-4 shrink-0 ${iconClass}`;
+
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2200);
+        }
+
+        /**
+         * 相容 iframe 與一般瀏覽器的一鍵複製函式
+         */
+        function copyToClipboard(text, buttonEl, successLabel = '已複製', tone = 'emerald') {
+            if (!text || !text.trim()) {
+                showToast('請至少勾選一項指令再進行複製', 'orange');
+                return;
+            }
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.top = '-9999px';
+                textarea.style.left = '-9999px';
+                document.body.appendChild(textarea);
+                textarea.select();
+                textarea.setSelectionRange(0, text.length);
+                const copied = document.execCommand('copy');
+                document.body.removeChild(textarea);
+
+                if (copied) {
+                    showToast(successLabel, tone);
+                    if (buttonEl) {
+                        const labelEl = buttonEl.querySelector('.copy-label');
+                        if (labelEl) {
+                            const originalText = buttonEl.dataset.originalLabel || labelEl.textContent;
+                            buttonEl.dataset.originalLabel = originalText;
+                            labelEl.textContent = '✓ 已複製';
+                            setTimeout(() => {
+                                labelEl.textContent = originalText;
+                            }, 1800);
+                        }
+                    }
+                } else {
+                    showToast('複製失敗，請手動選取文字複製', 'orange');
+                }
+            } catch (err) {
+                showToast('複製失敗，請手動選取文字複製', 'orange');
+            }
+        }
+
+        /**
+         * 組合提示詞（僅輸出已勾選的模組，並保留分段換行結構）
+         */
+        function buildPrompt(modeKey, taskText, goalText, rulesText, textPrincipleText, flags, includeMode = true) {
+            const blocks = [];
+            const hasFlowModule = flags.goal || flags.rules || flags.text;
+
+            if (flags.task && taskText.trim()) {
+                blocks.push(`【Gemini 讀圖與試算表指令】\n${taskText.trim()}`);
+            }
+            if (flags.goal && goalText.trim()) {
+                blocks.push(`【專案目標】 ${goalText.trim()}`);
+            }
+            if (flags.rules && rulesText.trim()) {
+                blocks.push(`【鏡頭與版面鐵律】 ${rulesText.trim()}`);
+            }
+            if (flags.text && textPrincipleText.trim()) {
+                blocks.push(`【強制文字動畫｜每格必動】 ${textPrincipleText.trim()}`);
+            }
+
+            if (includeMode && hasFlowModule) {
+                const mode = MODES[modeKey];
+                if (mode) {
+                    blocks.push(`【${mode.label}】 ${mode.prompt}`);
+                }
+            }
+            return blocks.join('\n\n');
+        }
+
+        /**
+         * 切換工作流程步驟（步驟 A：Gemini 產表 / 步驟 B：Flow 生影）
+         */
+        function setWorkflowStep(step) {
+            currentStep = step;
+            const toggleTask = document.getElementById('toggle-task');
+            const toggleGoal = document.getElementById('toggle-goal');
+            const toggleRules = document.getElementById('toggle-rules');
+            const toggleText = document.getElementById('toggle-text');
+
+            if (step === 'A') {
+                toggleTask.checked = true;
+                toggleGoal.checked = false;
+                toggleRules.checked = false;
+                toggleText.checked = false;
+            } else {
+                toggleTask.checked = false;
+                toggleGoal.checked = true;
+                toggleRules.checked = true;
+                toggleText.checked = true;
+            }
+            updateConsolePreview();
+        }
+
+        /**
+         * 更新主控制台所有視覺狀態、按鈕配色與防呆機制
+         */
+        function updateConsolePreview() {
+            const flags = {
+                task: document.getElementById('toggle-task').checked,
+                goal: document.getElementById('toggle-goal').checked,
+                rules: document.getElementById('toggle-rules').checked,
+                text: document.getElementById('toggle-text').checked
+            };
+            const isAntiBlur = document.getElementById('toggle-anti-blur').checked;
+
+            if (flags.task && !flags.goal && !flags.rules && !flags.text) {
+                currentStep = 'A';
+            } else if (!flags.task && (flags.goal || flags.rules || flags.text)) {
+                currentStep = 'B';
+            }
+
+            const taskVal = document.getElementById('input-task').value;
+            const goalVal = document.getElementById('input-goal').value;
+            const rulesVal = document.getElementById('input-rules').value;
+            const textVal = applyAntiBlur(document.getElementById('input-text').value, isAntiBlur);
+
+            document.getElementById('input-task').classList.toggle('opacity-45', !flags.task);
+            document.getElementById('input-goal').classList.toggle('opacity-45', !flags.goal);
+            document.getElementById('input-rules').classList.toggle('opacity-45', !flags.rules);
+            document.getElementById('input-text').classList.toggle('opacity-45', !flags.text);
+
+            document.getElementById('card-task').classList.toggle('opacity-60', !flags.task);
+            document.getElementById('card-goal').classList.toggle('opacity-60', !flags.goal);
+            document.getElementById('card-rules').classList.toggle('opacity-60', !flags.rules);
+            document.getElementById('card-text').classList.toggle('opacity-60', !flags.text);
+
+            const stepABtn = document.getElementById('step-a-btn');
+            const stepBBtn = document.getElementById('step-b-btn');
+            const stepGuide = document.getElementById('step-guide-text');
+            const modeBar = document.getElementById('mode-selector-bar');
+
+            if (currentStep === 'A') {
+                stepABtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-rosePink text-white hover:bg-rosePink/90 shadow-sm ring-2 ring-rosePink/60';
+                stepABtn.querySelector('span').className = 'w-2 h-2 rounded-full bg-ivoryWhite';
+
+                stepBBtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-ivoryWhite text-slate-900 hover:bg-peachCream shadow-sm border border-peachCream';
+                stepBBtn.querySelector('span').className = 'w-2 h-2 rounded-full bg-rosePink';
+
+                stepGuide.className = 'text-xs font-medium text-orange-400';
+                stepGuide.textContent = '「步驟 A」：已自動勾選 Gemini 讀圖與試算表指令，複製後請貼給 Gemini 分析底圖。';
+                modeBar.classList.add('opacity-50');
+            } else {
+                stepBBtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-rosePink text-white hover:bg-rosePink/90 shadow-sm ring-2 ring-rosePink/60';
+                stepBBtn.querySelector('span').className = 'w-2 h-2 rounded-full bg-ivoryWhite';
+
+                stepABtn.className = 'px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 bg-ivoryWhite text-slate-900 hover:bg-peachCream shadow-sm border border-peachCream';
+                stepABtn.querySelector('span').className = 'w-2 h-2 rounded-full bg-rosePink';
+
+                stepGuide.className = 'text-xs font-medium text-emerald-400';
+                stepGuide.textContent = '「步驟 B」：已自動勾選 Flow 執行模組，請選擇動態模式後複製貼入 Google Flow。';
+                modeBar.classList.remove('opacity-50');
+            }
+
+            // 動態模式按鈕樣式切換
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                const isSelected = btn.dataset.mode === currentModeKey;
+                btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+
+                if (isSelected) {
+                    btn.className = 'mode-btn px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 bg-rosePink text-white shadow-sm ring-2 ring-rosePink/60';
+                } else {
+                    btn.className = 'mode-btn px-3.5 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 bg-ivoryWhite text-slate-900 hover:bg-peachCream border border-peachCream';
+                }
+            });
+
+            // 組合預覽內容
+            const fullText = buildPrompt(currentModeKey, taskVal, goalVal, rulesVal, textVal, flags, true);
+            const previewEl = document.getElementById('prompt-preview');
+            const previewTitle = document.getElementById('preview-header-title');
+            const badgeEl = document.getElementById('active-mode-badge');
+            const terminalIcon = document.getElementById('preview-terminal-icon');
+            const copyMainBtn = document.getElementById('copy-main-btn');
+            const copyMainLabel = copyMainBtn.querySelector('.copy-label');
+
+            const isEmpty = !fullText.trim();
+
+            if (isEmpty) {
+                previewTitle.textContent = '尚未勾選任何指令模組';
+                terminalIcon.className = 'w-4 h-4 text-slate-500';
+                badgeEl.className = 'px-2.5 py-0.5 rounded bg-slate-700 text-slate-300 text-[11px] font-bold';
+                badgeEl.textContent = '未選取';
+                previewEl.textContent = '⚠️ 目前左側所有指令皆未勾選，請點擊上方「步驟 A」或「步驟 B」按鈕，或手動勾選至少一項指令模組。';
+                previewEl.classList.add('text-textMuted');
+                previewEl.classList.remove('text-textPrimary');
+
+                copyMainBtn.disabled = true;
+                copyMainBtn.className = 'flex-1 min-w-0 px-3 py-2.5 rounded-lg text-xs font-bold bg-peachCream text-slate-400 cursor-not-allowed flex items-center justify-center gap-1.5 opacity-60 whitespace-nowrap';
+                copyMainBtn.dataset.originalLabel = '請至少勾選一項指令';
+                copyMainLabel.textContent = '請至少勾選一項指令';
+            } else {
+                previewEl.textContent = fullText;
+                previewEl.classList.remove('text-textMuted');
+                previewEl.classList.add('text-textPrimary');
+                copyMainBtn.disabled = false;
+
+                if (currentStep === 'A' && !flags.goal && !flags.rules && !flags.text) {
+                    previewTitle.textContent = 'Gemini 產表指令即時預覽';
+                    terminalIcon.className = 'w-4 h-4 text-orange-400';
+                    badgeEl.className = 'px-2.5 py-0.5 rounded bg-orange-600 text-white text-[11px] font-bold';
+                    badgeEl.textContent = '步驟 A｜產表專用';
+
+                    copyMainBtn.className = 'flex-1 min-w-0 px-3 py-2.5 rounded-lg text-xs font-bold bg-rosePink text-white hover:bg-rosePink/90 transition-all flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap';
+                    copyMainBtn.dataset.originalLabel = '複製 Gemini 產表指令';
+                    copyMainLabel.textContent = '複製 Gemini 產表指令';
+                } else {
+                    const activeMode = MODES[currentModeKey];
+                    previewTitle.textContent = 'Google Flow 執行提示詞即時預覽';
+                    terminalIcon.className = 'w-4 h-4 text-emerald-400';
+
+                    if (activeMode.color === 'blue') {
+                        badgeEl.className = 'px-2.5 py-0.5 rounded bg-blue-600 text-white text-[11px] font-bold';
+                    } else if (activeMode.color === 'brightOrange') {
+                        badgeEl.className = 'px-2.5 py-0.5 rounded bg-orange-500 text-white text-[11px] font-bold';
+                    } else if (activeMode.color === 'purple') {
+                        badgeEl.className = 'px-2.5 py-0.5 rounded bg-violet-600 text-white text-[11px] font-bold';
+                    } else {
+                        badgeEl.className = 'px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold';
+                    }
+                    badgeEl.textContent = activeMode.label;
+
+                    copyMainBtn.className = 'flex-1 min-w-0 px-3 py-2.5 rounded-lg text-xs font-bold bg-rosePink text-white hover:bg-rosePink/90 transition-all flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap';
+                    copyMainBtn.dataset.originalLabel = '複製 Google Flow 執行指令';
+                    copyMainLabel.textContent = '複製 Google Flow 執行指令';
+                }
+            }
+        }
+
+        /**
+         * 渲染區塊四「完整 Flow 範本庫」（四種模式各自套用對應的強制文字動畫與動態指令）
+         */
+        function renderTemplateLibrary() {
+            const container = document.getElementById('template-cards-container');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const flowOnlyFlags = { task: false, goal: true, rules: true, text: true };
+            const isAntiBlur = document.getElementById('toggle-anti-blur').checked;
+
+            Object.values(MODES).forEach(mode => {
+                const modeTextInstruction = applyAntiBlur(mode.textPrompt || DEFAULT_MODULES.text, isAntiBlur);
+                const fullTemplate = buildPrompt(
+                    mode.id,
+                    DEFAULT_MODULES.task,
+                    DEFAULT_MODULES.goal,
+                    DEFAULT_MODULES.rules,
+                    modeTextInstruction,
+                    flowOnlyFlags,
+                    true
+                );
+
+                const dotColor = 'bg-rosePink';
+
+                const btnColor = 'bg-rosePink hover:bg-rosePink/90 text-white transition-colors';
+
+                const card = document.createElement('div');
+                card.className = 'bg-cardDark border border-borderLine rounded-xl overflow-hidden';
+
+                const header = document.createElement('div');
+                header.className = 'px-5 py-3.5 bg-cardDeep border-b border-borderLine flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+
+                const titleWrap = document.createElement('div');
+                titleWrap.className = 'flex items-center gap-2.5';
+                titleWrap.innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full ${dotColor} shrink-0"></span>
+                    <h3 class="text-sm font-semibold text-textPrimary">${mode.label}</h3>
+                `;
+
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = `px-4 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-2 shrink-0 shadow-sm ${btnColor}`;
+                copyBtn.innerHTML = `
+                    <svg class="w-3.5 h-3.5 copy-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    <span class="copy-label">一鍵複製Flow指令</span>
+                `;
+                copyBtn.addEventListener('click', () => copyToClipboard(fullTemplate, copyBtn, `已複製「${mode.label}」Flow 提示詞`, mode.color));
+
+                header.appendChild(titleWrap);
+                header.appendChild(copyBtn);
+
+                const body = document.createElement('pre');
+                body.className = 'p-5 text-xs text-textBody font-mono leading-relaxed whitespace-pre-wrap break-words bg-slateBase/60';
+                body.textContent = fullTemplate;
+
+                card.appendChild(header);
+                card.appendChild(body);
+                container.appendChild(card);
+            });
+        }
+
+        /**
+         * 初始化事件監聽器
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // 右上角步驟 A / B 聯動按鈕
+            document.getElementById('step-a-btn').addEventListener('click', () => setWorkflowStep('A'));
+            document.getElementById('step-b-btn').addEventListener('click', () => setWorkflowStep('B'));
+
+            // 動態模式按鈕（點擊時同步更新該模式的專屬「強制文字動畫｜每格必動」指令）
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentModeKey = btn.dataset.mode;
+                    const selectedMode = MODES[currentModeKey];
+                    if (selectedMode && selectedMode.textPrompt) {
+                        document.getElementById('input-text').value = selectedMode.textPrompt;
+                    }
+                    if (currentStep === 'A') {
+                        setWorkflowStep('B');
+                    } else {
+                        updateConsolePreview();
+                    }
+                });
+            });
+
+            // 字體防糊開關即時同步預覽與範本庫
+            document.getElementById('toggle-anti-blur').addEventListener('change', () => {
+                updateConsolePreview();
+                renderTemplateLibrary();
+            });
+
+            // 左側勾選框與文字輸入即時同步
+            document.querySelectorAll('.module-toggle').forEach(checkbox => {
+                checkbox.addEventListener('change', updateConsolePreview);
+            });
+            document.querySelectorAll('.module-input').forEach(textarea => {
+                textarea.addEventListener('input', updateConsolePreview);
+            });
+
+            // 主複製按鈕
+            document.getElementById('copy-main-btn').addEventListener('click', function () {
+                if (this.disabled) return;
+                const text = document.getElementById('prompt-preview').textContent;
+                const isStepA = currentStep === 'A';
+                copyToClipboard(
+                    text,
+                    this,
+                    isStepA ? '已複製 Gemini 讀圖與產表指令！' : '已複製 Google Flow 執行提示詞！',
+                    isStepA ? 'orange' : 'emerald'
+                );
+            });
+
+            // 還原預設文字
+            document.getElementById('reset-defaults-btn').addEventListener('click', () => {
+                document.getElementById('input-task').value = DEFAULT_MODULES.task;
+                document.getElementById('input-goal').value = DEFAULT_MODULES.goal;
+                document.getElementById('input-rules').value = DEFAULT_MODULES.rules;
+                document.getElementById('input-text').value = DEFAULT_MODULES.text;
+                document.getElementById('toggle-anti-blur').checked = false;
+                currentModeKey = 'mode_mixed';
+                setWorkflowStep('B');
+                renderTemplateLibrary();
+                showToast('已還原為終極強化版預設內容', 'emerald');
+            });
+
+            // 常見狀況修正指令複製
+            document.querySelectorAll('.quick-copy-btn').forEach((btn, idx) => {
+                const tones = ['blue', 'orange', 'purple'];
+                btn.addEventListener('click', () => {
+                    const text = btn.getAttribute('data-copy-text') || '';
+                    copyToClipboard(text, btn, '已複製修正指令！', tones[idx] || 'emerald');
+                });
+            });
+
+            // 預設啟動為步驟 B（Flow 生影）
+            setWorkflowStep('B');
+            renderTemplateLibrary();
+        });
+    </script>
+</body>
+</html>

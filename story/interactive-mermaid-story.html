@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>《潮汐與星光之歌》互動有聲數位繪本</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --bg-dark: #25201c;
+      --bg-dock: #1e1a16;
+      --card-bg: #fffdf9;
+      --text-box-bg: #faf6f0;
+      --accent-sand: #d8b589;
+      --accent-sand-hover: #e5c69e;
+      --accent-green: #2d6a56;
+      --accent-green-hover: #367d66;
+      --accent-amber: #c97f1d;
+      --accent-amber-hover: #de8e24;
+      --accent-teal: #1d9a78;
+      --accent-teal-hover: #22b08a;
+      --accent-red: #b83b3b;
+      --accent-red-hover: #cf4545;
+      --text-dark: #2d2620;
+      --text-muted: #6b5e53;
+      --border-soft: #e6ddd0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-dark);
+      color: #f3ede4;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-x: hidden;
+    }
+
+    /* 頂部標題列 */
+    .top-bar {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 20px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Noto Serif TC', serif;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #f1dfbe;
+    }
+
+    .brand i {
+      color: var(--accent-sand);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-indicator {
+      font-size: 0.9rem;
+      color: #e8dfd3;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .toc-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      color: #f3ede4;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .toc-btn:hover {
+      background: rgba(216, 181, 137, 0.22);
+      border-color: var(--accent-sand);
+    }
+
+    /* 主舞台 */
+    .stage-wrapper {
+      flex: 1;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 8px 20px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .book-card {
+      width: 100%;
+      background: var(--card-bg);
+      color: var(--text-dark);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+      padding: 24px 32px 28px;
+      border: 1px solid rgba(216, 181, 137, 0.3);
+      display: flex;
+      flex-direction: column;
+      min-height: 560px;
+    }
+
+    .slide-item {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      width: 100%;
+    }
+
+    .slide-item.active {
+      display: flex;
+    }
+
+    /* 封面與封底 */
+    .cover-view {
+      flex: 1;
+      background: radial-gradient(circle at top right, #1b3b66 0%, #0f2038 65%, #091526 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 64px 28px;
+      min-height: 500px;
+    }
+
+    .cover-eyebrow {
+      font-size: 1rem;
+      letter-spacing: 4px;
+      color: #f5e2b8;
+      margin-bottom: 18px;
+    }
+
+    .cover-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: clamp(2.1rem, 4.8vw, 3.8rem);
+      font-weight: 700;
+      line-height: 1.25;
+      margin-bottom: 22px;
+    }
+
+    .cover-divider {
+      width: 84px;
+      height: 3px;
+      background: var(--accent-sand);
+      margin: 0 auto 22px auto;
+      border-radius: 2px;
+    }
+
+    .cover-subtitle {
+      font-size: clamp(1rem, 2vw, 1.35rem);
+      color: #cbd5e1;
+      max-width: 680px;
+      line-height: 1.6;
+    }
+
+    /* 內頁結構：對齊紅框範例 */
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .card-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+      font-weight: 700;
+      color: var(--text-dark);
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #8c643b;
+      background: #f5ece0;
+      border: 1px solid #e7d5bd;
+      padding: 5px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .image-container {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 20px;
+      background: #f4efe8;
+      border-radius: 14px;
+      padding: 8px;
+      border: 1px solid #e8dfd3;
+    }
+
+    .image-container img {
+      max-width: 100%;
+      max-height: 430px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
+    }
+
+    .story-text-box {
+      width: 100%;
+      background: var(--text-box-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 18px 26px;
+      text-align: center;
+    }
+
+    .story-text-box p {
+      font-size: clamp(1rem, 1.45vw, 1.16rem);
+      line-height: 1.85;
+      color: #3a3129;
+      max-width: 880px;
+      margin: 0 auto;
+    }
+
+    /* 進度條 */
+    .progress-track {
+      width: 100%;
+      max-width: 960px;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      margin: 14px auto 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 8.33%;
+      background: var(--accent-sand);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* 下方控制列：左右對齊紅框配置 */
+    .bottom-wrapper {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 8px 20px 18px;
+    }
+
+    .control-dock {
+      width: 100%;
+      background: var(--bg-dock);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .audio-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      font-family: 'Noto Sans TC', sans-serif;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-prev {
+      background: #3a342e;
+      color: #f3ede4;
+    }
+
+    .btn-prev:hover:not(:disabled) {
+      background: #4b433b;
+    }
+
+    .btn-next {
+      background: var(--accent-sand);
+      color: #25201c;
+      font-weight: 700;
+    }
+
+    .btn-next:hover:not(:disabled) {
+      background: var(--accent-sand-hover);
+    }
+
+    /* 朗讀狀態與按鈕樣式 */
+    .tts-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: #e8c99a;
+      background: rgba(216, 181, 137, 0.14);
+      border: 1px solid rgba(216, 181, 137, 0.32);
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tts-status-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #e8c99a;
+    }
+
+    .btn-read {
+      background: var(--accent-green);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-read:hover {
+      background: var(--accent-green-hover);
+    }
+
+    .btn-pause {
+      background: var(--accent-amber);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-pause:hover {
+      background: var(--accent-amber-hover);
+    }
+
+    .btn-resume {
+      background: var(--accent-teal);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-resume:hover {
+      background: var(--accent-teal-hover);
+    }
+
+    .btn-stop {
+      background: var(--accent-red);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-stop:hover {
+      background: var(--accent-red-hover);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 語速選擇區 */
+    .speed-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 4px 8px;
+    }
+
+    .speed-label {
+      font-size: 0.82rem;
+      color: #c4b8aa;
+      margin-right: 2px;
+    }
+
+    .speed-btn {
+      border: none;
+      background: transparent;
+      color: #e2d9ce;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .speed-btn.active {
+      background: var(--accent-sand);
+      color: #25201c;
+      font-weight: 700;
+    }
+
+    .footer-hint {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #96897b;
+      margin-top: 10px;
+    }
+
+    /* 目錄彈窗 */
+    .toc-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 12, 10, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .toc-modal.open {
+      display: flex;
+    }
+
+    .toc-panel {
+      width: 100%;
+      max-width: 520px;
+      background: #2b2520;
+      border: 1px solid rgba(216, 181, 137, 0.35);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      max-height: 82vh;
+      overflow-y: auto;
+    }
+
+    .toc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .toc-header h3 {
+      font-family: 'Noto Serif TC', serif;
+      color: #f1dfbe;
+      font-size: 1.2rem;
+    }
+
+    .toc-close {
+      background: transparent;
+      border: none;
+      color: #d6cbc0;
+      font-size: 1.25rem;
+      cursor: pointer;
+    }
+
+    .toc-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .toc-item {
+      text-align: left;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #f3ede4;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .toc-item:hover,
+    .toc-item.active {
+      background: rgba(216, 181, 137, 0.22);
+      border-color: var(--accent-sand);
+      color: #fff6e5;
+    }
+
+    /* RWD 手機與平板適配 */
+    @media (max-width: 768px) {
+      .book-card {
+        padding: 18px 16px 20px;
+        min-height: auto;
+      }
+
+      .card-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .image-container img {
+        max-height: 300px;
+      }
+
+      .story-text-box {
+        padding: 14px 16px;
+        text-align: left;
+      }
+
+      .control-dock {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .nav-group,
+      .audio-group {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 上方標題列 -->
+  <header class="top-bar">
+    <div class="brand">
+      <i class="fa-solid fa-book-open"></i>
+      <span>潮汐與星光之歌</span>
+    </div>
+    <div class="top-actions">
+      <div class="page-indicator" id="pageIndicator">封面 / 12</div>
+      <button class="toc-btn" id="tocOpenBtn">
+        <i class="fa-solid fa-list"></i> 目錄
+      </button>
+    </div>
+  </header>
+
+  <!-- 中央繪本卡片 -->
+  <main class="stage-wrapper">
+    <div class="book-card" id="bookCard">
+
+      <!-- 封面頁 -->
+      <section class="slide-item active" data-toc="封面｜潮汐與星光之歌" data-label="封面" data-speech="原創改編數位繪本，潮汐與星光之歌。一段關於溫柔、勇氣與探索自我的海洋奇緣。">
+        <div class="cover-view">
+          <p class="cover-eyebrow">原創改編數位繪本</p>
+          <h1 class="cover-title">潮汐與星光之歌</h1>
+          <div class="cover-divider"></div>
+          <p class="cover-subtitle">一段關於溫柔、勇氣與探索自我的海洋奇緣</p>
+        </div>
+      </section>
+
+      <!-- 第 1 頁 -->
+      <section class="slide-item" data-toc="第 1 頁｜珊瑚水晶宮的晨光" data-label="第 1 頁" data-speech="第 1 頁，珊瑚水晶宮的晨光。在深海最溫柔的角落，住著一位名叫汐光的人魚少女。每天清晨，當第一縷陽光穿透海面，珊瑚水晶宮就會亮起暖色的光。汐光總喜歡在海草拱門間哼歌，身邊跟著圓滾滾的粉藍色小河豚「噗哩」與銀白色小海馬「星塵」。她不像其他同伴只滿足於安穩的潮汐，她的心裡藏著一個大大的問號：海面之上，究竟是什麼模樣？">
+        <div class="card-header">
+          <h2 class="card-title">第 1 頁｜珊瑚水晶宮的晨光</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T7Tkb6wmb1j6ULnmRXsGdm8c6SI23z3fws0HFsf-IWAah6bAl0l3AflIPztQ7REuXJpi5igDv1T5eQ2MPVmNJNCXavBv3UXmwsORDEEGqzSuNIxoZzpaz3SufikyFgMKJfyKHDmfJ79UpS0ECHxNQ5VYaFbnjh2NzUYWQA5-iQLzmpYkKZ8oSZAxzzCAwmfs0k-NYMLvedkhlrkMk3aipYsWx_GiX9n10FB11WwcZtVHqG4N2zTtf5LdvO8B3z5HhPNF_XWgfwOSTEUxGD27WJmjHNnrOipA-w6OsA6FqoFnrJwr-CW6aP_tQTCxhxTnSZXyfdjH66F6f-9UDrRdFZb=s0" alt="第 1 頁 珊瑚水晶宮的晨光">
+        </div>
+        <div class="story-text-box">
+          <p>在深海最溫柔的角落，住著一位名叫汐光的人魚少女。每天清晨，當第一縷陽光穿透海面，珊瑚水晶宮就會亮起暖色的光。汐光總喜歡在海草拱門間哼歌，身邊跟著圓滾滾的粉藍色小河豚「噗哩」與銀白色小海馬「星塵」。她不像其他同伴只滿足於安穩的潮汐，她的心裡藏著一個大大的問號：海面之上，究竟是什麼模樣？</p>
+        </div>
+      </section>
+
+      <!-- 第 2 頁 -->
+      <section class="slide-item" data-toc="第 2 頁｜海面之上的燈火" data-label="第 2 頁" data-speech="第 2 頁，海面之上的燈火。趁著退潮的夜晚，汐光偷偷浮出水面，第一次看見了陸地的輪廓。一座古典海岸石造宮殿在崖邊閃耀，像一顆遺落人間的暖燈。一艘木造帆船正緩緩駛過海灣，甲板上傳來笑聲與琴音。汐光屏住呼吸，看著一位年輕黑髮貴族青年站在船頭望向星空。那一刻，她明白勇氣不是離開家鄉，而是敢於去認識未知。">
+        <div class="card-header">
+          <h2 class="card-title">第 2 頁｜海面之上的燈火</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T5v8Y7rqp8-LDQOukieWMCBvlZtdFVJkmtGghBkTXVJjbBW-Ak43EqcPoZdPtIX-6h3kZIfZCJGN4JN06J4VhNe1R2OnsuhhGNCGJ0KPOGC6sLTY12l6vlzYH4-pwrwdt21n0g4K963FwEsGNMwP6u6nvFdYoCZ7Tx_crvMk1yPWGmP6gTVe7QVYG1CoTmycD3cv1bzSKWM5AzydMif2ZnfJTTJBFuw7KHnVj8ntBXNn0TXAkOFagnGXNkN_g9cN7WFHtNjW09T4o4ZdFDhu6nUuFS5BZH2q1prvRmo3w3q3dCV6stJLHOYypoDug0LltZ4EgWzYI_t67_kQB6T8yo=s0" alt="第 2 頁 海面之上的燈火">
+        </div>
+        <div class="story-text-box">
+          <p>趁著退潮的夜晚，汐光偷偷浮出水面，第一次看見了陸地的輪廓。一座古典海岸石造宮殿在崖邊閃耀，像一顆遺落人間的暖燈。一艘木造帆船正緩緩駛過海灣，甲板上傳來笑聲與琴音。汐光屏住呼吸，看著一位年輕黑髮貴族青年站在船頭望向星空。那一刻，她明白勇氣不是離開家鄉，而是敢於去認識未知。</p>
+        </div>
+      </section>
+
+      <!-- 第 3 頁 -->
+      <section class="slide-item" data-toc="第 3 頁｜突如其來的風暴" data-label="第 3 頁" data-speech="第 3 頁，突如其來的風暴。突然，烏雲捲起狂風，巨浪拍打著帆船，海面化作翻騰的銀白漩渦。汐光立刻擺動魚尾衝入風暴，噗哩與星塵也緊緊跟在身後。木船在浪尖搖晃，貴族青年不慎落入冰冷的海水裡。汐光雙手托起他的肩膀，用溫柔的歌聲穩住水流，一路將他護送回平緩的沙灘上，直到看見他恢復呼吸才悄然退回浪花中。">
+        <div class="card-header">
+          <h2 class="card-title">第 3 頁｜突如其來的風暴</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T5lmhp3ETI_VkIomfuvT8TOtAQ5my1fWzQGfGvshA0jBkA028Nxd08S-XUjZR-0s0fgTm7lYVGNCqq5r5Pk5lbeQKYSApaVrxXPECdQu33jydds5DSJ4fWEWcRPgXuqZf_5N32UsCHAa_0VycH4RaHr6BlQULaTRioUsvDHQ-F695JUIHiFNijGj2_Ul3AjwL13w_11S1tWIKrcZO1kwvrWEUje3Q8mn81KpWkxLXcBhjN7k4s_313fyk4vdvmMZqVRp14mgHucsDZE1MIR70n2IZzxsHgotLqfbktmvJqOkcaBBzUYh8mzhFex_l0UHE_doNFg69t7lJctDOZ3tkff=s0" alt="第 3 頁 突如其來的風暴">
+        </div>
+        <div class="story-text-box">
+          <p>突然，烏雲捲起狂風，巨浪拍打著帆船，海面化作翻騰的銀白漩渦。汐光立刻擺動魚尾衝入風暴，噗哩與星塵也緊緊跟在身後。木船在浪尖搖晃，貴族青年不慎落入冰冷的海水裡。汐光雙手托起他的肩膀，用溫柔的歌聲穩住水流，一路將他護送回平緩的沙灘上，直到看見他恢復呼吸才悄然退回浪花中。</p>
+        </div>
+      </section>
+
+      <!-- 第 4 頁 -->
+      <section class="slide-item" data-toc="第 4 頁｜發光水母洞穴的約定" data-label="第 4 頁" data-speech="第 4 頁，發光水母洞穴的約定。為了能踏上陸地親口道別與探索，汐光來到深海最幽靜的發光水母洞穴。神秘白髮深海女巫身穿深紫羅蘭色薄紗長袍，頭戴海螺銀冠，緩緩遞出一只裝著星光泡沫的琉璃貝殼瓶。「交換代價不是恨意，而是你的歌聲。」女巫輕聲提醒，「若三日內找不到屬於你的答案，泡沫便會化為海霧。」汐光點點頭，接下了這份考驗。">
+        <div class="card-header">
+          <h2 class="card-title">第 4 頁｜發光水母洞穴的約定</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T5htujFK6HVFsFwq9XRQA3eInPfyUnRg3jjq5m73knUEVOflfq_xkSIJDnCVAg95xsChupwJb8SceLH9il9NxgapvEDnh-ZY6iLZhm_9KwC6dhGnjgI0rG_quCC_lksdInQS27mYnKcErb0qn220jpngtAg_wVCtEqoexdeqxrJWG8f912UcURscz7nnkj751t_KPoDTV-XEu1A0dwIbyyJOGuDwTb5wVQX-4htoUvw6Wucros5IDvL1TDmLSq3SNKM_tTXPnbG2nW3kKbly56fHDqouLxL8tPbLEMySojCa5pewTa9ULpp2sBOg9316d37SW1_yTnRGnRJEsn5iZJi=s0" alt="第 4 頁 發光水母洞穴的約定">
+        </div>
+        <div class="story-text-box">
+          <p>為了能踏上陸地親口道別與探索，汐光來到深海最幽靜的發光水母洞穴。神秘白髮深海女巫身穿深紫羅蘭色薄紗長袍，頭戴海螺銀冠，緩緩遞出一只裝著星光泡沫的琉璃貝殼瓶。「交換代價不是恨意，而是你的歌聲。」女巫輕聲提醒，「若三日內找不到屬於你的答案，泡沫便會化為海霧。」汐光點點頭，接下了這份考驗。</p>
+        </div>
+      </section>
+
+      <!-- 第 5 頁 -->
+      <section class="slide-item" data-toc="第 5 頁｜海鹽白裙與第一雙腳步" data-label="第 5 頁" data-speech="第 5 頁，海鹽白裙與第一雙腳步。喝下星光泡沫後，汐光的魚尾化作雙腿，海浪輕輕為她披上海鹽白與薄荷綠古典亞麻長裙。雖然每走一步都像踩在細沙與微風交會的琴鍵上，有些刺痛卻無比真實。她在日出時分走上海岸，看著自己的腳印延伸向遠方。噗哩與星塵在淺灘跳躍著水花，像在為她喝采。">
+        <div class="card-header">
+          <h2 class="card-title">第 5 頁｜海鹽白裙與第一雙腳步</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T63b8pQ1AQoHitIsDL-ag5o-n1FVy3-_U_WrhFPy6-71pnDPjR_hjyaGgG48RDb-wzNI0Lhr2FZjCFIDYWVq3zrknaH2PCRhUTvuH7bfOrlyS9UuCcD_MOoUB1F3oDUG8fQJUJKuTR2jTUAbgNT0kNeijQsx9oHIXgn_CF02U0Quws8wj3c9NBstD1Y_j8SVU6MK7y7o9v2N-PHlJnHGzX3WW4wlISCHZSL-PAkaIQfG15ogfb9xz1-_nwdYSwkk7o01-Wsb6lq_Fe9LVUj_VOk5uITZE5bskVgZEPG8KBwPwa6Xofp7jZtuGRhmWav5LL3rdBPlFaqnzPTSzuIyA8=s0" alt="第 5 頁 海鹽白裙與第一雙腳步">
+        </div>
+        <div class="story-text-box">
+          <p>喝下星光泡沫後，汐光的魚尾化作雙腿，海浪輕輕為她披上海鹽白與薄荷綠古典亞麻長裙。雖然每走一步都像踩在細沙與微風交會的琴鍵上，有些刺痛卻無比真實。她在日出時分走上海岸，看著自己的腳印延伸向遠方。噗哩與星塵在淺灘跳躍著水花，像在為她喝采。</p>
+        </div>
+      </section>
+
+      <!-- 第 6 頁 -->
+      <section class="slide-item" data-toc="第 6 頁｜花園裡的無聲對話" data-label="第 6 頁" data-speech="第 6 頁，花園裡的無聲對話。在海岸石造宮殿的玫瑰露臺上，年輕黑髮貴族青年遇見了這位不會說話的旅人。他沒有急著追問她的來歷，而是遞上一本畫滿海圖的筆記本與一朵白花。汐光用指尖在沙盤與紙頁上畫出浪花與星辰，兩人靠著眼神與微笑完成了最動人的交談。原來，理解不需要聲音，只需要願意傾聽的心。">
+        <div class="card-header">
+          <h2 class="card-title">第 6 頁｜花園裡的無聲對話</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T4uUFNgZXvMWMsmXvbyZXYqNCvYguc3Z5F1uepJvnCPLyVTDHmTTBh1N-i0K4Evo-_juCO6ZhhK_EFwx8Jcsrt9piLcN8ZlEbqVk_IrUgmHJMuldy_NHbhb6_WmICRnfg7OVZnE2BJwqeUPDet4jVC1lYBFlMi1w6gsjk2fYmL-UDjnt9qea_9FklppcSiUMANSv-PugYWtKGWENg7Zzd8j0c6hbr1KA3CnAkyj41pMXIZH9ZtYcqDzV3Vmo_3NgLtmQOWTZ-PbQ47gmV6z9-3qBaa_W8dUCPRldRgSTLn11QjKCS-8uR7rHI2UEeDnJRWbAY4zBNNVoZSSThyybuaO=s0" alt="第 6 頁 花園裡的無聲對話">
+        </div>
+        <div class="story-text-box">
+          <p>在海岸石造宮殿的玫瑰露臺上，年輕黑髮貴族青年遇見了這位不會說話的旅人。他沒有急著追問她的來歷，而是遞上一本畫滿海圖的筆記本與一朵白花。汐光用指尖在沙盤與紙頁上畫出浪花與星辰，兩人靠著眼神與微笑完成了最動人的交談。原來，理解不需要聲音，只需要願意傾聽的心。</p>
+        </div>
+      </section>
+
+      <!-- 第 7 頁 -->
+      <section class="slide-item" data-toc="第 7 頁｜港灣慶典與琉璃微光" data-label="第 7 頁" data-speech="第 7 頁，港灣慶典與琉璃微光。傍晚的港灣掛滿燈籠，漁船與居民一同慶祝平安。青年牽著汐光走過石板街，邀請她跳一支輕快的圓舞曲。然而，汐光口袋裡的琉璃貝殼瓶正微微發冷，星光泡沫只剩最後一圈。她看著身邊真誠的笑容，忽然懂得自己並非為了成為誰的影子而來，而是為了學會愛自己與世界。">
+        <div class="card-header">
+          <h2 class="card-title">第 7 頁｜港灣慶典與琉璃微光</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T60t47xMq9XedhKb3abr_YFLphvHCEvBEIVMr0IplLnO7hbcMrAHfsO9s_pQD_ZrqL-ylvvnTSkd2UlLo1NdDS8SN-gbWbAwhdK4aJHXiELTS3_w0_V8fkQNq6btMsinyOxU1ZUMRhG68nneYT_imcRKNxzVx6asV3TfD0mM4coz-GGche4tgmDwqdKd1S1PXAfr91BFYhgQw1mO_qT4OqqsVBy5Hj2abzklqbut84SlH345mVKisUVJonWB3ro9Q8Q-ka7n95qOCCRn5LIrzkZtvbwbdqUnc8nTVZTwfXRM2tpiFArRNNHCoy5nTR5ODir964Dvn3ifu3pAQFb2Hb9=s0" alt="第 7 頁 港灣慶典與琉璃微光">
+        </div>
+        <div class="story-text-box">
+          <p>傍晚的港灣掛滿燈籠，漁船與居民一同慶祝平安。青年牽著汐光走過石板街，邀請她跳一支輕快的圓舞曲。然而，汐光口袋裡的琉璃貝殼瓶正微微發冷，星光泡沫只剩最後一圈。她看著身邊真誠的笑容，忽然懂得自己並非為了成為誰的影子而來，而是為了學會愛自己與世界。</p>
+        </div>
+      </section>
+
+      <!-- 第 8 頁 -->
+      <section class="slide-item" data-toc="第 8 頁｜潮汐邊緣的抉擇" data-label="第 8 頁" data-speech="第 8 頁，潮汐邊緣的抉擇。第三天破曉，海霧漫上礁石，神秘白髮深海女巫出現在浪頭之上，手中捧著閃爍的琉璃貝殼瓶。青年趕到岸邊，終於認出她就是救命恩人，卻也明白海洋才是她靈魂的歸處。汐光沒有選擇逃避或怨懟，她輕輕觸碰青年的手心，把一段關於海風的記憶留在彼此心中，隨後走向翻湧的潮汐。">
+        <div class="card-header">
+          <h2 class="card-title">第 8 頁｜潮汐邊緣的抉擇</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T7daHqxKQLmFPWDhIIRfz580gKNiHbp27KNnM6sNO-PwQg_PVg3LujH11dEA_GK0N2Fxk-CFr6ACLZfO62gRYy51JE_71wdVwABnFJR1i7_p1-qdCo_YyWJgE5iZPKqoiGfKsKHhgmu431lyujysLjIM0teG3GDFALSAesRMIBR7yhi__W-KAEZm30e1ATXoXuUG_CJ3h1MEqpo-V1RdaV5fL4-qefjktBMvzR4zzaawvFjaK-ccEUmuFsm2y7sq7Tna4SGDIsZ2eZuIk6n6fcMTkjsbL3Evm2AQvQ1_cFSKxbPh-yihWJzsu3-VoP2R7Pkv1rFDIzVQQg3fANLV0M=s0" alt="第 8 頁 潮汐邊緣的抉擇">
+        </div>
+        <div class="story-text-box">
+          <p>第三天破曉，海霧漫上礁石，神秘白髮深海女巫出現在浪頭之上，手中捧著閃爍的琉璃貝殼瓶。青年趕到岸邊，終於認出她就是救命恩人，卻也明白海洋才是她靈魂的歸處。汐光沒有選擇逃避或怨懟，她輕輕觸碰青年的手心，把一段關於海風的記憶留在彼此心中，隨後走向翻湧的潮汐。</p>
+        </div>
+      </section>
+
+      <!-- 第 9 頁 -->
+      <section class="slide-item" data-toc="第 9 頁｜重返深海的歌聲" data-label="第 9 頁" data-speech="第 9 頁，重返深海的歌聲。當海浪再次包圍汐光，香檳金與淡珊瑚粉的魚尾在陽光下重新綻放。琉璃貝殼瓶化作漫天星光融入大海，她的歌聲比以往更加清亮、自由。噗哩開心地吐出彩虹泡泡，星塵繞著她的髮梢畫出圓圈。回到珊瑚水晶宮的那一刻，她不再是那個只會仰望海面的孩子，而是帶著故事歸來的旅人。">
+        <div class="card-header">
+          <h2 class="card-title">第 9 頁｜重返深海的歌聲</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T7JTvp7-GtxawHwLOjaON_PkxTpSZWhBxoYB5P7zc9XLQ9p9J-9T9sdI2AJU7iQ5d_ts6QMEt1yqMgMBtDIN8_kq6S6ldrSZc37QSkWsqE6idGfh5jb9DKcIFycRu_Z90P_paDHFnixuz371xUz4R65Em2La5ScosUxRHPdNxdbbejofkyUCSgPXVGSQFvD0xWwAZS88RlaAt1WBGPXTuO8bKhMK1WzeWyQcMLalcBurvNVuduxd-xZ_x_FamZUTMgV5dLphqyfF7uD8OVGiPkSB4tnX4qFAPDsdkJ3YaK5IDZhgl7rT7c7YBN7QHZBurZ0RyTZaM5_h_dpibK5T1Y=s0" alt="第 9 頁 重返深海的歌聲">
+        </div>
+        <div class="story-text-box">
+          <p>當海浪再次包圍汐光，香檳金與淡珊瑚粉的魚尾在陽光下重新綻放。琉璃貝殼瓶化作漫天星光融入大海，她的歌聲比以往更加清亮、自由。噗哩開心地吐出彩虹泡泡，星塵繞著她的髮梢畫出圓圈。回到珊瑚水晶宮的那一刻，她不再是那個只會仰望海面的孩子，而是帶著故事歸來的旅人。</p>
+        </div>
+      </section>
+
+      <!-- 第 10 頁 -->
+      <section class="slide-item" data-toc="第 10 頁｜兩片海之間的橋樑" data-label="第 10 頁" data-speech="第 10 頁，兩片海之間的橋樑。從此以後，每當潮汐漲落，海岸石造宮殿的鐘聲與深海的旋律總會在海平線交會。青年在燈塔旁點亮航標，守護每一艘歸航的船；汐光則在珊瑚礁上收集人間的畫頁與故事。兩片看似遙遠的世界，因為溫柔與勇氣，搭起了一座永不褪色的橋樑。">
+        <div class="card-header">
+          <h2 class="card-title">第 10 頁｜兩片海之間的橋樑</h2>
+          <span class="tag-pill"><i class="fa-solid fa-feather-pointed"></i> 親子共讀</span>
+        </div>
+        <div class="image-container">
+          <img src="https://lh3.googleusercontent.com/gg/AATV_T4BfYGFCIQQePLdy3Xfjg3kki91DoLZKUe443vFpCQrEzd_ssNoLo0KXAxTnrGS9hkbqBw4Laki9OHTAL_Iynl4pCF3ULlhRy75GkkenV2WKrQa-q-GFr9j8e5FGSIfwcrbtAQ3Ek5LkVxfsEqR1zwBAlPm79u-1YFvD0vIC6GAkfC645yXGsK1gRZ8Df7KpSGWAaBbcak9rOH3JiYZVhlPalj7EtF9qQBnEQijM-uZ_Gjk6HGZELmzY51tv6i7CZnjvpKpV2ZKSa3ABqqINrb3MsFaK7uKLPkxd-Th6-Cjv1bE5kPk8KP_lmpiypar8ESG7gWi2rSFnrMEXYM30YOa=s0" alt="第 10 頁 兩片海之間的橋樑">
+        </div>
+        <div class="story-text-box">
+          <p>從此以後，每當潮汐漲落，海岸石造宮殿的鐘聲與深海的旋律總會在海平線交會。青年在燈塔旁點亮航標，守護每一艘歸航的船；汐光則在珊瑚礁上收集人間的畫頁與故事。兩片看似遙遠的世界，因為溫柔與勇氣，搭起了一座永不褪色的橋樑。</p>
+        </div>
+      </section>
+
+      <!-- 封底頁 -->
+      <section class="slide-item" data-toc="封底｜全文完" data-label="封底" data-speech="願每一次出發，都帶著溫柔與勇氣。潮汐與星光之歌數位繪本，全文完，感謝共讀。">
+        <div class="cover-view">
+          <h2 class="cover-title" style="font-size: clamp(1.8rem, 3.6vw, 2.8rem); color: #f5e2b8;">願每一次出發，都帶著溫柔與勇氣</h2>
+          <div class="cover-divider"></div>
+          <p class="cover-subtitle" style="margin-bottom: 10px;">《潮汐與星光之歌》數位繪本</p>
+          <p style="font-size: 1rem; color: #94a3b8;">全文完｜感謝共讀</p>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 進度條 -->
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </main>
+
+  <!-- 下方控制列 -->
+  <footer class="bottom-wrapper">
+    <div class="control-dock">
+      <!-- 左側翻頁按鈕 -->
+      <div class="nav-group">
+        <button class="btn btn-prev" id="prevBtn" aria-label="上一頁">
+          <i class="fa-solid fa-chevron-left"></i> 上一頁
+        </button>
+        <button class="btn btn-next" id="nextBtn" aria-label="下一頁">
+          下一頁 <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <!-- 右側朗讀狀態、動態按鈕與語速 -->
+      <div class="audio-group">
+        <span class="tts-status-pill hidden" id="ttsStatusPill">
+          <span class="dot"></span>
+          <span id="ttsStatusText">朗讀中 (1.0x)</span>
+        </span>
+
+        <button class="btn btn-read" id="readBtn">
+          <i class="fa-solid fa-volume-high"></i> 朗讀
+        </button>
+
+        <button class="btn btn-pause hidden" id="pauseBtn">
+          <i class="fa-solid fa-pause"></i> 暫停
+        </button>
+
+        <button class="btn btn-resume hidden" id="resumeBtn">
+          <i class="fa-solid fa-play"></i> 繼續
+        </button>
+
+        <button class="btn btn-stop hidden" id="stopBtn">
+          <i class="fa-solid fa-stop"></i> 停止
+        </button>
+
+        <div class="speed-box" role="group" aria-label="語速">
+          <span class="speed-label">語速</span>
+          <button class="speed-btn active" data-rate="1.0">1.0x</button>
+          <button class="speed-btn" data-rate="1.25">1.25x</button>
+          <button class="speed-btn" data-rate="1.5">1.5x</button>
+        </div>
+      </div>
+    </div>
+    <p class="footer-hint">支援鍵盤左右方向鍵翻頁與手機左右滑動翻頁｜翻頁時會自動停止目前朗讀</p>
+  </footer>
+
+  <!-- 目錄彈窗 -->
+  <div class="toc-modal" id="tocModal">
+    <div class="toc-panel">
+      <div class="toc-header">
+        <h3>繪本目錄</h3>
+        <button class="toc-close" id="tocCloseBtn" aria-label="關閉目錄">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="toc-list" id="tocList"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide-item'));
+      const pageIndicator = document.getElementById('pageIndicator');
+      const progressFill = document.getElementById('progressFill');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+
+      const ttsStatusPill = document.getElementById('ttsStatusPill');
+      const ttsStatusText = document.getElementById('ttsStatusText');
+      const readBtn = document.getElementById('readBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const speedBtns = Array.from(document.querySelectorAll('.speed-btn'));
+
+      const tocOpenBtn = document.getElementById('tocOpenBtn');
+      const tocCloseBtn = document.getElementById('tocCloseBtn');
+      const tocModal = document.getElementById('tocModal');
+      const tocList = document.getElementById('tocList');
+      const bookCard = document.getElementById('bookCard');
+
+      let currentIndex = 0;
+      let currentRate = 1.0;
+      const hasSpeech = 'speechSynthesis' in window;
+
+      // 建立目錄項目
+      slides.forEach((slide, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'toc-item';
+        btn.textContent = slide.dataset.toc || `第 ${idx + 1} 頁`;
+        btn.addEventListener('click', () => {
+          showSlide(idx);
+          tocModal.classList.remove('open');
+        });
+        tocList.appendChild(btn);
+      });
+
+      function formatRate(rate) {
+        return rate === 1 ? '1.0x' : `${rate}x`;
+      }
+
+      // 依四張範例圖切換朗讀按鈕狀態
+      function setAudioState(state) {
+        if (state === 'idle') {
+          ttsStatusPill.classList.add('hidden');
+          readBtn.classList.remove('hidden');
+          pauseBtn.classList.add('hidden');
+          resumeBtn.classList.add('hidden');
+          stopBtn.classList.add('hidden');
+        } else if (state === 'playing') {
+          ttsStatusText.textContent = `朗讀中 (${formatRate(currentRate)})`;
+          ttsStatusPill.classList.remove('hidden');
+          readBtn.classList.add('hidden');
+          pauseBtn.classList.remove('hidden');
+          resumeBtn.classList.add('hidden');
+          stopBtn.classList.remove('hidden');
+        } else if (state === 'paused') {
+          ttsStatusText.textContent = '已暫停';
+          ttsStatusPill.classList.remove('hidden');
+          readBtn.classList.add('hidden');
+          pauseBtn.classList.add('hidden');
+          resumeBtn.classList.remove('hidden');
+          stopBtn.classList.remove('hidden');
+        }
+      }
+
+      function stopSpeech() {
+        if (hasSpeech) {
+          window.speechSynthesis.cancel();
+        }
+        setAudioState('idle');
+      }
+
+      function playCurrentSlide() {
+        if (!hasSpeech) {
+          ttsStatusText.textContent = '此瀏覽器不支援語音朗讀';
+          ttsStatusPill.classList.remove('hidden');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const text = slides[currentIndex].dataset.speech || '';
+        if (!text) return;
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'zh-TW';
+        utterance.rate = currentRate;
+
+        utterance.onstart = () => setAudioState('playing');
+        utterance.onend = () => setAudioState('idle');
+        utterance.onerror = () => setAudioState('idle');
+
+        setAudioState('playing');
+        window.speechSynthesis.speak(utterance);
+      }
+
+      function showSlide(index) {
+        if (index < 0 || index >= slides.length) return;
+        stopSpeech();
+
+        slides[currentIndex].classList.remove('active');
+        currentIndex = index;
+        slides[currentIndex].classList.add('active');
+
+        const label = slides[currentIndex].dataset.label || `第 ${currentIndex + 1} 頁`;
+        pageIndicator.textContent = `${label} / ${slides.length}`;
+        progressFill.style.width = `${((currentIndex + 1) / slides.length) * 100}%`;
+
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === slides.length - 1;
+
+        Array.from(tocList.children).forEach((item, i) => {
+          item.classList.toggle('active', i === currentIndex);
+        });
+      }
+
+      // 翻頁控制
+      prevBtn.addEventListener('click', () => showSlide(currentIndex - 1));
+      nextBtn.addEventListener('click', () => showSlide(currentIndex + 1));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') showSlide(currentIndex - 1);
+        if (e.key === 'ArrowRight') showSlide(currentIndex + 1);
+        if (e.key === 'Escape') tocModal.classList.remove('open');
+      });
+
+      // 手機左右滑動翻頁
+      let touchStartX = 0;
+      bookCard.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      }, { passive: true });
+
+      bookCard.addEventListener('touchend', (e) => {
+        const diff = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(diff) > 50) {
+          if (diff < 0) showSlide(currentIndex + 1);
+          else showSlide(currentIndex - 1);
+        }
+      }, { passive: true });
+
+      // 朗讀按鈕狀態機事件
+      readBtn.addEventListener('click', playCurrentSlide);
+
+      pauseBtn.addEventListener('click', () => {
+        if (hasSpeech && window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+          window.speechSynthesis.pause();
+          setAudioState('paused');
+        }
+      });
+
+      resumeBtn.addEventListener('click', () => {
+        if (hasSpeech && window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+          setAudioState('playing');
+        }
+      });
+
+      stopBtn.addEventListener('click', stopSpeech);
+
+      // 語速切換
+      speedBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          speedBtns.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentRate = parseFloat(btn.dataset.rate);
+
+          if (hasSpeech && window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+            playCurrentSlide();
+          }
+        });
+      });
+
+      // 目錄彈窗控制
+      tocOpenBtn.addEventListener('click', () => tocModal.classList.add('open'));
+      tocCloseBtn.addEventListener('click', () => tocModal.classList.remove('open'));
+      tocModal.addEventListener('click', (e) => {
+        if (e.target === tocModal) tocModal.classList.remove('open');
+      });
+
+      window.addEventListener('beforeunload', stopSpeech);
+
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>

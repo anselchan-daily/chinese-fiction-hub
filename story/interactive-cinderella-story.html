@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星光舞鞋與微光之約 — 數位有聲繪本</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Serif TC & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+  <!-- 載入 Font Awesome 圖示 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif TC"', 'serif'],
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            parchment: '#faf7f2',
+            parchmentDark: '#efe9df',
+            ink: '#3d312a',
+            inkLight: '#6b5a4e',
+            gold: '#d4a373',
+            goldDark: '#b8834d',
+            night: '#241e1a',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #1f1a17;
+      background-image: radial-gradient(circle at 50% 0%, #3a3028 0%, #1f1a17 70%);
+      color: #3d312a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 繪本頁面切換淡入動畫 */
+    @keyframes pageFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .page-animate {
+      animation: pageFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    /* 隱藏卷軸但保留捲動功能 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 圖片柔和邊框陰影 */
+    .book-shadow {
+      box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(212, 163, 115, 0.2);
+    }
+    /* 朗讀中脈衝動畫 */
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .speaking-dot {
+      animation: softPulse 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between font-sans antialiased selection:bg-gold/30 selection:text-ink">
+
+  <!-- 頂部導覽列 -->
+  <header class="w-full max-w-6xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between text-parchment/90">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <i class="fa-solid fa-book-open text-gold text-lg shrink-0"></i>
+      <h1 class="font-serif text-base sm:text-lg font-bold tracking-wide truncate">星光舞鞋與微光之約</h1>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span id="pageIndicator" class="text-xs sm:text-sm font-medium bg-white/10 border border-white/15 px-3 py-1 rounded-full tracking-wider">
+        封面 / 12
+      </span>
+      <button id="toggleThumbsBtn" type="button" class="p-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 transition text-xs sm:text-sm flex items-center gap-1.5" title="章節目錄">
+        <i class="fa-solid fa-list-ul"></i>
+        <span class="hidden sm:inline">目錄</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主要繪本顯示區 -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-4 flex flex-col items-center justify-center">
+    <div id="bookStage" class="w-full book-shadow rounded-2xl overflow-hidden bg-parchment relative transition-all duration-300">
+      <!-- 內容將由 JavaScript 動態渲染 -->
+      <div id="slideViewport" class="w-full min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] flex flex-col justify-center"></div>
+    </div>
+
+    <!-- 進度條 -->
+    <div class="w-full max-w-4xl mt-3 px-1">
+      <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-gradient-to-r from-goldDark via-gold to-[#e8c396] transition-all duration-500 rounded-full" style="width: 8.33%"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 底部控制列：翻頁 + Web Speech API 朗讀控制 -->
+  <footer class="w-full max-w-6xl mx-auto px-3 sm:px-6 pb-5 pt-1">
+    <div class="bg-[#2c2520]/95 backdrop-blur-md border border-gold/25 rounded-2xl p-3 sm:p-4 shadow-xl flex flex-col md:flex-row items-center justify-between gap-3">
+      
+      <!-- 翻頁控制區 -->
+      <div class="flex items-center justify-between md:justify-start w-full md:w-auto gap-2">
+        <button id="prevBtn" type="button" class="flex-1 md:flex-none px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-parchment font-medium text-sm transition flex items-center justify-center gap-2 disabled:opacity-35 disabled:pointer-events-none">
+          <i class="fa-solid fa-chevron-left"></i>
+          <span>上一頁</span>
+        </button>
+        <button id="nextBtn" type="button" class="flex-1 md:flex-none px-4 py-2.5 rounded-xl bg-gold hover:bg-goldDark active:scale-95 text-night font-semibold text-sm transition flex items-center justify-center gap-2 disabled:opacity-35 disabled:pointer-events-none">
+          <span>下一頁</span>
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+
+      <!-- 朗讀控制區 -->
+      <div class="flex flex-wrap items-center justify-center gap-2 w-full md:w-auto">
+        <!-- 狀態指示 -->
+        <div id="speechStatus" class="hidden items-center gap-1.5 text-xs text-gold bg-gold/10 border border-gold/25 px-2.5 py-1 rounded-full mr-1">
+          <span class="w-2 h-2 rounded-full bg-gold speaking-dot"></span>
+          <span id="speechStatusText">朗讀中</span>
+        </div>
+
+        <!-- 朗讀 / 暫停 / 繼續 按鈕群 -->
+        <button id="speakBtn" type="button" class="px-4 py-2.5 rounded-xl bg-[#4a5d4e] hover:bg-[#3d4d40] active:scale-95 text-white text-sm font-medium transition flex items-center gap-2 shadow-sm disabled:opacity-40 disabled:pointer-events-none">
+          <i class="fa-solid fa-volume-high"></i>
+          <span>朗讀</span>
+        </button>
+
+        <button id="pauseBtn" type="button" class="px-4 py-2.5 rounded-xl bg-amber-600/90 hover:bg-amber-600 active:scale-95 text-white text-sm font-medium transition hidden items-center gap-2 shadow-sm">
+          <i class="fa-solid fa-pause"></i>
+          <span>暫停</span>
+        </button>
+
+        <button id="resumeBtn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-600 active:scale-95 text-white text-sm font-medium transition hidden items-center gap-2 shadow-sm">
+          <i class="fa-solid fa-play"></i>
+          <span>繼續</span>
+        </button>
+
+        <button id="stopBtn" type="button" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-red-500/80 active:scale-95 text-parchment text-sm font-medium transition hidden items-center gap-1.5" title="停止朗讀">
+          <i class="fa-solid fa-stop"></i>
+          <span class="hidden sm:inline">停止</span>
+        </button>
+
+        <!-- 語速切換 -->
+        <div class="flex items-center bg-black/30 rounded-xl p-1 border border-white/10 ml-0 sm:ml-1" role="group" aria-label="播放速度">
+          <span class="text-[11px] text-parchment/60 px-1.5 hidden sm:inline">語速</span>
+          <button type="button" data-rate="1.0" class="rate-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-gold text-night">1.0x</button>
+          <button type="button" data-rate="1.25" class="rate-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-parchment/80 hover:text-white">1.25x</button>
+          <button type="button" data-rate="1.5" class="rate-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition text-parchment/80 hover:text-white">1.5x</button>
+        </div>
+      </div>
+    </div>
+    <p class="text-center text-[11px] text-parchment/45 mt-2">
+      支援鍵盤左右方向鍵翻頁與手機左右滑動翻頁｜翻頁時會自動停止目前朗讀
+    </p>
+  </footer>
+
+  <!-- 目錄側欄／彈窗 -->
+  <div id="tocModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-[#2c2520] border border-gold/30 rounded-2xl w-full max-w-lg max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <h3 class="font-serif text-lg font-bold text-parchment flex items-center gap-2">
+          <i class="fa-solid fa-bookmark text-gold"></i>
+          繪本章節目錄
+        </h3>
+        <button id="closeTocBtn" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-parchment flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="tocList" class="p-3 overflow-y-auto space-y-1.5"></div>
+    </div>
+  </div>
+
+  <!-- 提示訊息框（取代 alert） -->
+  <div id="toastBox" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-ink text-parchment border border-gold/40 px-4 py-2.5 rounded-xl shadow-2xl text-sm hidden items-center gap-2">
+    <i class="fa-solid fa-circle-info text-gold"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    // 繪本完整資料（保留原有 12 頁：封面 + 10 頁故事 + 封底）
+    const slidesData = [
+      {
+        type: 'cover',
+        label: '封面',
+        subtitle: '原創改編數位繪本',
+        title: '星光舞鞋與微光之約',
+        description: '10 頁完整親子朗讀腳本與手繪水彩插圖典藏版',
+        image: './cinderella-cover.jpeg',
+        text: '星光舞鞋與微光之約。原創改編數位繪本。10 頁完整親子朗讀腳本與手繪水彩插圖典藏版。'
+      },
+      {
+        type: 'story',
+        label: '第 1 頁',
+        title: '第 1 頁｜壁爐旁的晨光',
+        image: './cinderella-page1.jpeg',
+        alt: '壁爐旁的晨光插圖',
+        text: '在古老莊園最溫暖的角落，住著一位擁有琥珀色雙眼的少女。她把深栗色長編髮辮挽在身後，穿著樸素的亞麻長裙，每天在壁爐前擦拭銅壺與火鉗。雖然雙手總沾著淡淡的灰燼，但只要聽見窗外鳥鳴，她就會相信，平凡的日子裡也藏著等待發芽的奇蹟。'
+      },
+      {
+        type: 'story',
+        label: '第 2 頁',
+        title: '第 2 頁｜盛大的王宮請柬',
+        image: './cinderella-page2.jpeg',
+        alt: '盛大的王宮請柬插圖',
+        text: '秋風吹進庭院那天，馬蹄聲敲響了石板路。信差遞來鑲著金邊的厚紙請柬，宣告王宮將舉辦一場星夜舞會。繼母與兩位姊姊立刻翻出華麗衣裳，笑聲迴盪在挑高大廳；少女卻只能站在樓梯轉角，輕輕撫摸圍裙邊緣，心中泛起一圈安靜的漣漪。'
+      },
+      {
+        type: 'story',
+        label: '第 3 頁',
+        title: '第 3 頁｜縫補與等待的夜晚',
+        image: './cinderella-page3.jpeg',
+        alt: '縫補與等待的夜晚插圖',
+        text: '舞會前夕，家裡忙成一片。少女替姊姊們縫好最後一顆珍珠扣子，又把散落的絲帶收進木盒。夜深人靜時，她獨自走到後院石階，抬頭看著滿天星斗。她沒有抱怨疲憊，只是輕聲對夜風說：「如果能看一眼燈火通明的舞池，就算只有一下子也好。」'
+      },
+      {
+        type: 'story',
+        label: '第 4 頁',
+        title: '第 4 頁｜墨綠斗篷的訪客',
+        image: './cinderella-page4.jpeg',
+        alt: '墨綠斗篷的訪客插圖',
+        text: '一陣帶著薄荷與松針香氣的微風掠過，銀白色的光點在灌木叢間旋轉。一位身穿墨綠色絲絨斗篷的慈祥白髮女巫緩緩現身，她拄著雕花木杖，笑眼彎彎地問少女：「願意讓今晚的月色，替你寫一段不一樣的開場嗎？」'
+      },
+      {
+        type: 'story',
+        label: '第 5 頁',
+        title: '第 5 頁｜藤蔓雕花的啟程',
+        image: './cinderella-page5.jpeg',
+        alt: '藤蔓雕花的啟程插圖',
+        text: '木杖輕點地面，花圃裡的白玫瑰與常春藤化作流光，凝聚成一輛藤蔓雕花白色馬車。少女身上的灰燼褪去，換上香檳金與玫瑰粉刺繡古典長裙，腳踩鑲嵌細碎星鑽的銀絲緞面舞鞋。女巫叮嚀道：「鐘聲敲響第十二下時，魔法會回到起點，記得在微光散盡前轉身。」'
+      },
+      {
+        type: 'story',
+        label: '第 6 頁',
+        title: '第 6 頁｜拱門下的星光舞池',
+        image: './cinderella-page6.jpeg',
+        alt: '拱門下的星光舞池插圖',
+        text: '推開古典石造城堡的雙扇拱門，水晶吊燈像倒掛的銀河般閃耀。少女提著香檳金與玫瑰粉刺繡古典長裙走下大理石階，銀絲緞面舞鞋上的星鑽隨步伐閃爍。琴聲流淌而出，連原本忙碌的樂師也忍不住停下目光，讚嘆這份溫柔而從容的光彩。'
+      },
+      {
+        type: 'story',
+        label: '第 7 頁',
+        title: '第 7 頁｜與微光共舞的時刻',
+        image: './cinderella-page7.jpeg',
+        alt: '與微光共舞的時刻插圖',
+        text: '一位身穿象牙白與深藍刺繡禮服的年輕貴族公子走向前，伸出掌心邀請共舞。旋轉時，少女的深栗色長編髮辮劃出輕盈弧線，兩人聊起書本、星空與遠方的海港。那一刻，她不是誰的影子，而是一位自在發光的旅人。'
+      },
+      {
+        type: 'story',
+        label: '第 8 頁',
+        title: '第 8 頁｜鐘樓下的星鑽遺落',
+        image: './cinderella-page8.jpeg',
+        alt: '鐘樓下的星鑽遺落插圖',
+        text: '當遠方鐘樓敲響第十二下，銀色光粉開始在裙襬邊緣消散。少女來不及道別，提著裙襬衝出城堡長廊。奔跑過石階時，一隻鑲嵌細碎星鑽的銀絲緞面舞鞋滑落腳跟，靜靜停在月光照亮的階梯上，像一顆遺落人間的北極星。'
+      },
+      {
+        type: 'story',
+        label: '第 9 頁',
+        title: '第 9 頁｜循著星光找尋你',
+        image: './cinderella-page9.jpeg',
+        alt: '循著星光找尋你插圖',
+        text: '隔天清晨，年輕貴族公子捧著那隻銀絲緞面舞鞋走訪城鎮。當他來到莊園門前，少女穿著樸素的米白與灰褐亞麻長裙走出庭院。陽光落在她琥珀色的雙眼上，公子微笑著輕聲說：「我認得你的眼睛，比任何華麗的衣裳都更難忘。」'
+      },
+      {
+        type: 'story',
+        label: '第 10 頁',
+        title: '第 10 頁｜屬於自己的晨曦',
+        image: './cinderella-page10.jpeg',
+        alt: '屬於自己的晨曦插圖',
+        text: '少女穿回那隻星鑽舞鞋，不再需要躲在陰影裡等待奇蹟。她與貴族公子並肩走在開滿野花的鄉間小徑上，遠處的城堡在晨霧中顯得溫柔。原來最動人的魔法，不是一夕之間變身，而是始終記得自己是誰，並勇敢走向下一段旅程。'
+      },
+      {
+        type: 'back',
+        label: '封底',
+        title: '— 全書完 —',
+        description: '《星光舞鞋與微光之約》數位繪本',
+        image: './cinderella-end.jpeg',
+        text: '全書完。感謝閱讀《星光舞鞋與微光之約》數位繪本。'
+      }
+    ];
+
+    // 狀態管理
+    let currentIndex = 0;
+    let playbackRate = 1.0;
+    let currentUtterance = null;
+    let speechState = 'idle'; // 'idle' | 'speaking' | 'paused'
+    const speechSupported = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+
+    // DOM 元素
+    const slideViewport = document.getElementById('slideViewport');
+    const pageIndicator = document.getElementById('pageIndicator');
+    const progressBar = document.getElementById('progressBar');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const speakBtn = document.getElementById('speakBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const speechStatus = document.getElementById('speechStatus');
+    const speechStatusText = document.getElementById('speechStatusText');
+    const rateButtons = document.querySelectorAll('.rate-btn');
+    const toggleThumbsBtn = document.getElementById('toggleThumbsBtn');
+    const tocModal = document.getElementById('tocModal');
+    const closeTocBtn = document.getElementById('closeTocBtn');
+    const tocList = document.getElementById('tocList');
+    const toastBox = document.getElementById('toastBox');
+    const toastText = document.getElementById('toastText');
+
+    // 顯示輕量提示訊息
+    let toastTimer = null;
+    function showToast(msg) {
+      toastText.textContent = msg;
+      toastBox.classList.remove('hidden');
+      toastBox.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastBox.classList.add('hidden');
+        toastBox.classList.remove('flex');
+      }, 2800);
+    }
+
+    // 渲染當前頁面
+    function renderSlide(index) {
+      const slide = slidesData[index];
+      const total = slidesData.length;
+
+      // 更新頁碼與進度條
+      pageIndicator.textContent = `${slide.label} / ${total}`;
+      progressBar.style.width = `${((index + 1) / total) * 100}%`;
+      prevBtn.disabled = index === 0;
+      nextBtn.disabled = index === total - 1;
+
+      if (slide.type === 'cover') {
+        slideViewport.innerHTML = `
+          <div class="page-animate w-full min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] bg-gradient-to-b from-[#2f2620] to-[#211b17] text-center px-6 sm:px-12 py-14 flex flex-col items-center justify-center relative overflow-hidden">
+            <div class="absolute inset-4 sm:inset-6 border border-gold/25 rounded-xl pointer-events-none"></div>
+            <p class="font-sans text-xs sm:text-sm md:text-base text-[#e3c29b] tracking-[0.28em] uppercase mb-5">
+              ${slide.subtitle}
+            </p>
+            <h2 class="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold text-[#fbf8f3] leading-tight tracking-wide max-w-3xl">
+              ${slide.title}
+            </h2>
+            <div class="w-16 h-[3px] bg-gold my-7 rounded-full"></div>
+            <p class="font-sans text-sm sm:text-base md:text-lg text-[#d6ccc2] max-w-xl leading-relaxed mb-8">
+              ${slide.description}
+            </p>
+            <button type="button" onclick="goToSlide(1)" class="px-7 py-3 rounded-full bg-gold hover:bg-goldDark text-night font-semibold text-sm sm:text-base transition shadow-lg active:scale-95 flex items-center gap-2">
+              <span>開始閱讀</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        `;
+      } else if (slide.type === 'back') {
+        slideViewport.innerHTML = `
+          <div class="page-animate w-full min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] bg-gradient-to-b from-[#2f2620] to-[#211b17] text-center px-6 sm:px-12 py-14 flex flex-col items-center justify-center relative overflow-hidden">
+            <div class="absolute inset-4 sm:inset-6 border border-gold/25 rounded-xl pointer-events-none"></div>
+            <h2 class="font-serif text-3xl sm:text-5xl font-bold text-[#fbf8f3] tracking-wider">
+              ${slide.title}
+            </h2>
+            <div class="w-12 h-[3px] bg-gold my-6 rounded-full"></div>
+            <p class="font-sans text-base sm:text-lg text-[#d6ccc2] mb-8">
+              ${slide.description}
+            </p>
+            <button type="button" onclick="goToSlide(0)" class="px-6 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-gold/40 text-parchment font-medium text-sm transition flex items-center gap-2">
+              <i class="fa-solid fa-rotate-left"></i>
+              <span>回到封面重新閱讀</span>
+            </button>
+          </div>
+        `;
+      } else {
+        // 故事內頁：16:9 圖片完整顯示 (object-contain)，上方標題 + 中央圖片 + 下方朗讀文字
+        slideViewport.innerHTML = `
+          <div class="page-animate w-full bg-parchment px-4 sm:px-8 lg:px-10 py-5 sm:py-7 flex flex-col gap-4 sm:gap-5">
+            <div class="flex items-center justify-between border-b border-gold/25 pb-2.5">
+              <h2 class="font-serif text-xl sm:text-2xl lg:text-[28px] font-bold text-ink leading-snug">
+                ${slide.title}
+              </h2>
+              <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-inkLight bg-parchmentDark px-2.5 py-1 rounded-full shrink-0">
+                <i class="fa-solid fa-feather-pointed text-goldDark"></i>
+                親子共讀
+              </span>
+            </div>
+
+            <!-- 圖片容器：嚴格維持 16:9 比例與 object-contain，確保插圖完整不被裁切 -->
+            <div class="w-full max-w-4xl mx-auto rounded-xl overflow-hidden bg-parchmentDark border border-gold/20 shadow-inner aspect-video flex items-center justify-center">
+              <img
+                src="${slide.image}"
+                alt="${slide.alt}"
+                class="w-full h-full object-contain block"
+                loading="eager"
+                onerror="this.onerror=null;this.src='https://placehold.co/1280x720/efe9df/6b5a4e?text=插圖載入中';"
+              >
+            </div>
+
+            <!-- 故事文字區 -->
+            <div class="w-full max-w-4xl mx-auto bg-white/70 border border-gold/20 rounded-xl px-4 sm:px-7 py-3.5 sm:py-4 shadow-sm">
+              <p class="font-serif text-base sm:text-lg lg:text-[19px] text-ink leading-[1.8] tracking-wide text-left sm:text-center">
+                ${slide.text}
+              </p>
+            </div>
+          </div>
+        `;
+      }
+
+      updateTocHighlight();
+    }
+
+    // 切換頁面並自動停止目前朗讀
+    function goToSlide(index) {
+      if (index < 0 || index >= slidesData.length || index === currentIndex) return;
+      stopSpeech();
+      currentIndex = index;
+      renderSlide(currentIndex);
+    }
+
+    // 更新朗讀按鈕 UI 狀態
+    function updateSpeechUI() {
+      speakBtn.classList.add('hidden');
+      pauseBtn.classList.add('hidden');
+      resumeBtn.classList.add('hidden');
+      stopBtn.classList.add('hidden');
+      speechStatus.classList.add('hidden');
+      speechStatus.classList.remove('flex');
+
+      if (speechState === 'idle') {
+        speakBtn.classList.remove('hidden');
+        speakBtn.classList.add('flex');
+      } else if (speechState === 'speaking') {
+        pauseBtn.classList.remove('hidden');
+        pauseBtn.classList.add('flex');
+        stopBtn.classList.remove('hidden');
+        stopBtn.classList.add('flex');
+        speechStatus.classList.remove('hidden');
+        speechStatus.classList.add('flex');
+        speechStatusText.textContent = `朗讀中 (${playbackRate.toFixed(playbackRate === 1.25 ? 2 : 1)}x)`;
+      } else if (speechState === 'paused') {
+        resumeBtn.classList.remove('hidden');
+        resumeBtn.classList.add('flex');
+        stopBtn.classList.remove('hidden');
+        stopBtn.classList.add('flex');
+        speechStatus.classList.remove('hidden');
+        speechStatus.classList.add('flex');
+        speechStatusText.textContent = '已暫停';
+      }
+    }
+
+    // 挑選最適合的繁體中文語音
+    function pickChineseVoice() {
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices || voices.length === 0) return null;
+      return (
+        voices.find(v => v.lang === 'zh-TW') ||
+        voices.find(v => v.lang.toLowerCase().includes('zh-tw')) ||
+        voices.find(v => v.lang.toLowerCase().includes('zh-hk')) ||
+        voices.find(v => v.lang.toLowerCase().startsWith('zh')) ||
+        null
+      );
+    }
+
+    // 開始朗讀
+    function startSpeech() {
+      if (!speechSupported) {
+        showToast('您的瀏覽器目前不支援 Web Speech API 朗讀功能。');
+        return;
+      }
+      stopSpeech();
+
+      const slide = slidesData[currentIndex];
+      const textToRead = slide.text || '';
+      if (!textToRead.trim()) return;
+
+      const utterance = new SpeechSynthesisUtterance(textToRead);
+      utterance.lang = 'zh-TW';
+      utterance.rate = playbackRate;
+      utterance.pitch = 1.0;
+
+      const zhVoice = pickChineseVoice();
+      if (zhVoice) utterance.voice = zhVoice;
+
+      utterance.onstart = () => {
+        speechState = 'speaking';
+        updateSpeechUI();
+      };
+
+      utterance.onend = () => {
+        speechState = 'idle';
+        currentUtterance = null;
+        updateSpeechUI();
+      };
+
+      utterance.onerror = () => {
+        speechState = 'idle';
+        currentUtterance = null;
+        updateSpeechUI();
+      };
+
+      currentUtterance = utterance;
+      speechState = 'speaking';
+      updateSpeechUI();
+
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        speechState = 'idle';
+        updateSpeechUI();
+        showToast('啟動朗讀時發生錯誤，請再試一次。');
+      }
+    }
+
+    // 暫停朗讀
+    function pauseSpeech() {
+      if (!speechSupported) return;
+      if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+        window.speechSynthesis.pause();
+        speechState = 'paused';
+        updateSpeechUI();
+      }
+    }
+
+    // 繼續朗讀
+    function resumeSpeech() {
+      if (!speechSupported) return;
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+        speechState = 'speaking';
+        updateSpeechUI();
+      }
+    }
+
+    // 停止朗讀
+    function stopSpeech() {
+      if (!speechSupported) return;
+      window.speechSynthesis.cancel();
+      currentUtterance = null;
+      speechState = 'idle';
+      updateSpeechUI();
+    }
+
+    // 設定語速
+    function setPlaybackRate(rate) {
+      playbackRate = parseFloat(rate);
+      rateButtons.forEach(btn => {
+        const isActive = parseFloat(btn.dataset.rate) === playbackRate;
+        if (isActive) {
+          btn.classList.add('bg-gold', 'text-night');
+          btn.classList.remove('text-parchment/80', 'hover:text-white');
+        } else {
+          btn.classList.remove('bg-gold', 'text-night');
+          btn.classList.add('text-parchment/80', 'hover:text-white');
+        }
+      });
+
+      // 若正在朗讀中，立即以新語速重新朗讀本頁
+      if (speechState === 'speaking' || speechState === 'paused') {
+        showToast(`已切換語速為 ${playbackRate}x`);
+        startSpeech();
+      }
+    }
+
+    // 建立目錄列表
+    function buildToc() {
+      tocList.innerHTML = '';
+      slidesData.forEach((slide, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.index = idx;
+        btn.className = 'toc-item w-full text-left px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 transition text-sm';
+        btn.innerHTML = `
+          <span class="truncate font-medium">${slide.type === 'story' ? slide.title : `${slide.label}｜${slide.title}`}</span>
+          <span class="text-xs opacity-60 shrink-0">${idx + 1}/${slidesData.length}</span>
+        `;
+        btn.addEventListener('click', () => {
+          goToSlide(idx);
+          closeToc();
+        });
+        tocList.appendChild(btn);
+      });
+      updateTocHighlight();
+    }
+
+    function updateTocHighlight() {
+      const items = tocList.querySelectorAll('.toc-item');
+      items.forEach((item, idx) => {
+        if (idx === currentIndex) {
+          item.classList.add('bg-gold', 'text-night');
+          item.classList.remove('text-parchment/85', 'hover:bg-white/10');
+        } else {
+          item.classList.remove('bg-gold', 'text-night');
+          item.classList.add('text-parchment/85', 'hover:bg-white/10');
+        }
+      });
+    }
+
+    function openToc() {
+      tocModal.classList.remove('hidden');
+      tocModal.classList.add('flex');
+    }
+
+    function closeToc() {
+      tocModal.classList.add('hidden');
+      tocModal.classList.remove('flex');
+    }
+
+    // 綁定事件
+    prevBtn.addEventListener('click', () => goToSlide(currentIndex - 1));
+    nextBtn.addEventListener('click', () => goToSlide(currentIndex + 1));
+    speakBtn.addEventListener('click', startSpeech);
+    pauseBtn.addEventListener('click', pauseSpeech);
+    resumeBtn.addEventListener('click', resumeSpeech);
+    stopBtn.addEventListener('click', stopSpeech);
+    toggleThumbsBtn.addEventListener('click', openToc);
+    closeTocBtn.addEventListener('click', closeToc);
+    tocModal.addEventListener('click', (e) => {
+      if (e.target === tocModal) closeToc();
+    });
+
+    rateButtons.forEach(btn => {
+      btn.addEventListener('click', () => setPlaybackRate(btn.dataset.rate));
+    });
+
+    // 鍵盤左右鍵翻頁
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        goToSlide(currentIndex - 1);
+      } else if (e.key === 'ArrowRight') {
+        goToSlide(currentIndex + 1);
+      } else if (e.key === 'Escape') {
+        closeToc();
+      }
+    });
+
+    // 手機觸控左右滑動翻頁
+    let touchStartX = 0;
+    let touchEndX = 0;
+    const bookStage = document.getElementById('bookStage');
+    bookStage.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    bookStage.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      const diff = touchStartX - touchEndX;
+      if (Math.abs(diff) > 55) {
+        if (diff > 0) goToSlide(currentIndex + 1);
+        else goToSlide(currentIndex - 1);
+      }
+    }, { passive: true });
+
+    // 離開網頁時停止語音
+    window.addEventListener('beforeunload', stopSpeech);
+
+    // 預載瀏覽器語音列表
+    if (speechSupported && window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = () => pickChineseVoice();
+    }
+
+    // 初始化
+    buildToc();
+    renderSlide(currentIndex);
+    updateSpeechUI();
+  </script>
+</body>
+</html>

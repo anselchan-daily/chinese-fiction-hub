@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>白雪公主：雛菊花環與森林之約 ｜ 互動數位繪本</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts (Noto Serif TC 與 Inter 搭配古典繪本質感) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Serif TC', 'Microsoft JhengHei', sans-serif;
+      background-color: #211c17;
+      color: #2e261e;
+    }
+    .font-serif-tc {
+      font-family: 'Noto Serif TC', 'PMingLiU', serif;
+    }
+    /* 自訂捲軸美化 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #2b241d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #6e5e4c;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #b8944e;
+    }
+    /* 柔和淡入動畫 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#211c17] text-[#f5efe4] selection:bg-[#b8944e]/40">
+
+  <!-- ==================== 1. 上方導覽列 (對應範例紅框) ==================== -->
+  <header class="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3">
+    <!-- 左上：書名與圖示 -->
+    <button id="btnHome" class="flex items-center gap-2.5 text-left group focus:outline-none">
+      <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#332a21] border border-[#b8944e]/40 text-[#e0b872] group-hover:bg-[#3f3429] transition">
+        <!-- 書本 SVG 圖示 -->
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+      </span>
+      <span class="font-serif-tc font-bold text-base sm:text-lg tracking-wide text-[#f2e8d5] group-hover:text-[#e0b872] transition">
+        白雪公主：雛菊花環與森林之約
+      </span>
+    </button>
+
+    <!-- 右上：頁碼膠囊與目錄按鈕 -->
+    <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <span id="pageIndicatorTop" class="px-3 py-1.5 rounded-full bg-[#332a21] border border-[#4a3e31] text-xs sm:text-sm font-medium text-[#e6dac3]">
+        封面 / 12
+      </span>
+      <button id="btnCatalog" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#332a21] hover:bg-[#43372b] border border-[#594b3b] text-xs sm:text-sm font-medium text-[#f5efe4] transition focus:outline-none">
+        <svg class="w-4 h-4 text-[#e0b872]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+        <span>目錄</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 2. 中央繪本內框 (對應範例紅框) ==================== -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 flex flex-col justify-center">
+    <section id="bookCard" class="w-full bg-[#fbf7ee] text-[#2e261e] rounded-2xl shadow-2xl border border-[#d6c7ad]/60 p-4 sm:p-6 md:p-7 flex flex-col gap-4 animate-fade-in">
+      
+      <!-- 內框頂部：章節標題 + 親子共讀標籤 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e5dac6]">
+        <h1 id="slideTitle" class="font-serif-tc font-bold text-lg sm:text-2xl text-[#2e261e] tracking-wide">
+          封面 ｜ 白雪公主：雛菊花環與森林之約
+        </h1>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f0e6d2] border border-[#dfd0b4] text-xs font-semibold text-[#7a5d36]">
+          <svg class="w-3.5 h-3.5 text-[#b88940]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          親子共讀
+        </span>
+      </div>
+
+      <!-- 圖片顯示區 (16:9 完整呈現不裁切) -->
+      <div class="w-full flex items-center justify-center bg-[#f2eadb] rounded-xl border border-[#dfd2ba] overflow-hidden p-1 sm:p-2">
+        <div class="w-full aspect-[16/9] max-h-[54vh] flex items-center justify-center">
+          <img
+            id="slideImage"
+            src="https://placehold.co/1280x720/283a2c/f5efe4?text=Snow+White+Storybook"
+            alt="繪本插圖"
+            class="w-full h-full object-contain rounded-lg shadow-sm bg-[#283a2c]/5"
+          />
+        </div>
+      </div>
+
+      <!-- 故事文字區 -->
+      <div class="w-full bg-[#fffdf8] border border-[#e6dcc8] rounded-xl px-4 sm:px-7 py-4 sm:py-5 shadow-sm">
+        <p id="slideText" class="font-serif-tc text-sm sm:text-base md:text-lg leading-relaxed text-[#382f25] text-justify sm:text-center">
+          一段關於純真、善意與森林友誼的奇幻冒險。共 10 頁親子朗讀故事與歐洲古典手繪水彩插圖。
+        </p>
+      </div>
+    </section>
+
+    <!-- 進度條 (位於內框與下方控制列之間) -->
+    <div class="w-full max-w-4xl mx-auto mt-4 mb-2 px-1">
+      <div class="w-full h-1.5 bg-[#3a3026] rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-[#d4ab6a] rounded-full transition-all duration-300" style="width: 8.33%;"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 3. 下方控制列 (對應範例1~4紅框配置) ==================== -->
+  <footer class="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-5 pt-2">
+    <div class="w-full bg-[#2a231c] border border-[#45392d] rounded-2xl px-4 py-3.5 shadow-lg flex flex-col lg:flex-row items-center justify-between gap-4">
+      
+      <!-- 左側：上一頁 / 下一頁 -->
+      <div class="flex items-center gap-2.5 w-full lg:w-auto justify-center lg:justify-start">
+        <button id="btnPrev" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3a3127] hover:bg-[#4b3f32] disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium text-[#f5efe4] border border-[#524538] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+          上一頁
+        </button>
+        <button id="btnNext" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#d9b372] hover:bg-[#e3c288] disabled:opacity-40 disabled:cursor-not-allowed text-sm font-bold text-[#2b2219] shadow transition">
+          下一頁
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 右側：朗讀狀態指示 + 朗讀/暫停/繼續/停止 + 語速切換 -->
+      <div class="flex flex-wrap items-center justify-center lg:justify-end gap-2.5 sm:gap-3 w-full lg:w-auto">
+        
+        <!-- 狀態提示標籤 (對應範例2、3：位於暫停/繼續左邊) -->
+        <span id="speechStatus" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#332a21] border border-[#574939] text-xs font-medium text-[#e0b872]">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-[#e0b872] animate-pulse"></span>
+          <span id="statusLabel">朗讀中 (1.0x)</span>
+        </span>
+
+        <!-- 按鈕群組 -->
+        <div class="flex items-center gap-2">
+          <!-- 1. 朗讀鍵 (閒置時顯示) -->
+          <button id="btnRead" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#2f6f55] hover:bg-[#3a8466] text-sm font-semibold text-white shadow transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            </svg>
+            朗讀
+          </button>
+
+          <!-- 2. 暫停鍵 (朗讀中顯示) -->
+          <button id="btnPause" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#c97a16] hover:bg-[#de891e] text-sm font-semibold text-white shadow transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+            </svg>
+            暫停
+          </button>
+
+          <!-- 3. 繼續鍵 (暫停時顯示) -->
+          <button id="btnResume" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#15946d] hover:bg-[#19ad80] text-sm font-semibold text-white shadow transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+            繼續
+          </button>
+
+          <!-- 4. 停止鍵 (朗讀中與暫停時皆顯示) -->
+          <button id="btnStop" class="hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#453a30] hover:bg-[#c93b3b] text-sm font-semibold text-white border border-[#5c4d40] transition">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+              <rect x="6" y="6" width="12" height="12" rx="2"/>
+            </svg>
+            停止
+          </button>
+        </div>
+
+        <!-- 語速選擇區 -->
+        <div class="flex items-center gap-1.5 pl-2 border-l border-[#45392d]">
+          <span class="text-xs text-[#a89885] font-medium">語速</span>
+          <button data-rate="1.0" class="rate-btn px-2.5 py-1 rounded-full text-xs font-semibold transition bg-[#e3bc7c] text-[#261e16]">1.0x</button>
+          <button data-rate="1.25" class="rate-btn px-2.5 py-1 rounded-full text-xs font-semibold transition bg-[#362d24] text-[#cbbda9] hover:bg-[#473b2f]">1.25x</button>
+          <button data-rate="1.5" class="rate-btn px-2.5 py-1 rounded-full text-xs font-semibold transition bg-[#362d24] text-[#cbbda9] hover:bg-[#473b2f]">1.5x</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部提示小字 -->
+    <p class="text-center text-[11px] sm:text-xs text-[#8f806e] mt-3">
+      支援鍵盤左右方向鍵翻頁與手機左右滑動翻頁 ｜ 翻頁時會自動停止目前朗讀
+    </p>
+  </footer>
+
+  <!-- ==================== 目錄彈窗 (Modal) ==================== -->
+  <div id="catalogModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-2xl bg-[#fbf7ee] text-[#2e261e] rounded-2xl shadow-2xl border border-[#d4c2a3] overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-6 py-4 bg-[#2a231c] text-[#f5efe4] flex items-center justify-between border-b border-[#45392d]">
+        <h2 class="font-serif-tc font-bold text-lg">繪本目錄（共 12 頁）</h2>
+        <button id="btnCloseCatalog" class="p-1.5 rounded-full hover:bg-[#3f3429] text-[#e0b872] transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="catalogList" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <!-- 由 JS 動態產生 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 訊息提示框 (取代 alert) -->
+  <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#332a21] border border-[#b8944e] text-xs sm:text-sm text-[#f5efe4] shadow-xl"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 繪本完整 12 頁資料 (含封面、10 頁故事、封底)
+    //    請將圖片檔 (page_01.jpg ~ page_10.jpg) 與此 HTML 放在同一資料夾，
+    //    若本地圖片尚未放置，系統將自動載入精美佔位圖以確保排版完整。
+    // =========================================================================
+    const storyPages = [
+      {
+        label: "封面 / 12",
+        title: "封面 ｜ 白雪公主：雛菊花環與森林之約",
+        text: "一段關於純真、善意與森林友誼的奇幻冒險。共 10 頁親子朗讀故事與歐洲古典手繪水彩插圖。",
+        img: "page_10.jpg",
+        fallback: "https://placehold.co/1280x720/283a2c/f5efe4?text=Cover%3A+Snow+White+%26+The+Forest+Promise"
+      },
+      {
+        label: "第 1 頁 / 12",
+        title: "第 1 頁 ｜ 晨光中的銀鏡與心願",
+        text: "在陽光灑滿的石造城堡裡，住著一位擁有白皙膚色與淺灰藍色雙眼的十六歲少女。每天清晨，她都會坐在窗邊替烏黑及腰的長髮編上白色小雛菊花環，聽鳥兒歌唱。然而，她的繼母王后總愛凝視著鑲嵌月光石的青銅手鏡，渴望聽見世上最動人的讚美。當手鏡輕聲低語、道出少女心中純真的光芒時，王后眼底閃過一抹不安的微光。",
+        img: "page_01.jpg",
+        fallback: "https://placehold.co/1280x720/efe7d6/2e261e?text=Page+1%3A+Morning+Light+%26+Silver+Mirror"
+      },
+      {
+        label: "第 2 頁 / 12",
+        title: "第 2 頁 ｜ 林間獵人的善意指引",
+        text: "王后心生妒意，派了一位忠厚老實的林間獵人，請少女前往幽靜的森林深處採集稀世花草。走進高聳的古木之間，少女卻沒有感到害怕，反而對樹梢間跳躍的紅松鼠露出了溫柔笑容。獵人看著她澄澈的眼神，再也無法說出傷害的話，便輕聲叮嚀她留在林間避開宮廷紛擾，隨後默默轉身離去。",
+        img: "page_02.jpg",
+        fallback: "https://placehold.co/1280x720/e6efe0/2e261e?text=Page+2%3A+The+Kind+Hunter"
+      },
+      {
+        label: "第 3 頁 / 12",
+        title: "第 3 頁 ｜ 初遇藤蔓樹屋",
+        text: "夜幕低垂時，螢火蟲提著燈籠為少女引路，帶她來到一座被綠意緊緊擁抱的藤蔓樹屋。木窗透出暖黃色的燭光，門前堆滿了木雕零件與乾燥香草。少女輕輕敲了敲木門，走出的是一群身穿大地色系亞麻工裝、慈祥友善的森林精靈工匠。他們沒有絲毫防備，反而張開雙臂，歡迎這位帶著花香的遠方旅人。",
+        img: "page_03.jpg",
+        fallback: "https://placehold.co/1280x720/dde8db/2e261e?text=Page+3%3A+The+Vine+Treehouse"
+      },
+      {
+        label: "第 4 頁 / 12",
+        title: "第 4 頁 ｜ 工坊裡的溫馨晚餐",
+        text: "樹屋的客廳就像一座會呼吸的奇蹟工坊，桌上擺滿了剛出爐的果乾麵包與冒著熱氣的花草茶。森林精靈工匠們一邊擦拭木刨，一邊分享山谷裡的故事；紅松鼠把榛果排成整齊的小隊，梅花鹿則安靜地趴在羊毛地毯旁。少女第一次體會到不用戴著皇冠、也能被真心珍惜的快樂，笑聲在木屋裡迴盪。",
+        img: "page_04.jpg",
+        fallback: "https://placehold.co/1280x720/f3e6d3/2e261e?text=Page+4%3A+Warm+Dinner+in+the+Workshop"
+      },
+      {
+        label: "第 5 頁 / 12",
+        title: "第 5 頁 ｜ 四季流轉的森林課堂",
+        text: "日子在樹屋與林徑間悄悄溜走，少女成了最懂草木語言的孩子。白天，她跟著精靈工匠學習打磨橡木與編織藤籃；午後，她帶著梅花鹿穿過開滿野花的溪畔，讓知更鳥停在指尖練唱。森林裡的每一個角落都記住了她的腳步，也把最柔軟的守護交給了她。",
+        img: "page_05.jpg",
+        fallback: "https://placehold.co/1280x720/e3efe3/2e261e?text=Page+5%3A+Forest+Lessons"
+      },
+      {
+        label: "第 6 頁 / 12",
+        title: "第 6 頁 ｜ 紫羅蘭漿果的試煉",
+        text: "一天下午，當工匠們外出採集礦石時，一位披著暗酒紅色絲絨華麗宮廷長袍、盤起銀灰長髮的女子悄悄來到樹屋前。她遞出一只裝著紫羅蘭色魔法漿果的陶罐，甜言蜜語地說這是能讓人做最美夢境的珍品。少女出於單純的善意伸手接過，才剛嚐下一顆，便陷入了宛如沉睡般的深藍夢境。",
+        img: "page_06.jpg",
+        fallback: "https://placehold.co/1280x720/ebe1ef/2e261e?text=Page+6%3A+The+Violet+Berries"
+      },
+      {
+        label: "第 7 頁 / 12",
+        title: "第 7 頁 ｜ 花冠與星光下的守望",
+        text: "精靈工匠們趕回樹屋，見少女安靜地躺在高架花床裡，呼吸輕得像一片落葉。他們沒有放棄，而是用最細膩的手藝為她鋪上苔蘚與白花，並在窗邊點起一圈溫柔的琥珀燈火。梅花鹿守在床沿，知更鳥輕唱著安撫的旋律，整座森林都在等待奇蹟再次降臨。",
+        img: "page_07.jpg",
+        fallback: "https://placehold.co/1280x720/eae4d7/2e261e?text=Page+7%3A+Vigil+Under+Starlight"
+      },
+      {
+        label: "第 8 頁 / 12",
+        title: "第 8 頁 ｜ 林間騎士的溫柔叩問",
+        text: "循著迷路時的鈴鐺聲，一位身穿深森林綠金線刺繡騎裝、擁有棕色微捲短髮的年輕鄰國王子騎馬來到樹屋前。聽完精靈們的故事，他沒有急著帶走任何東西，而是輕輕走到花床旁，將一枚帶著山谷清香的薄荷露水滴在少女唇邊，並溫柔地握住她的手，訴說著對這片土地與善良靈魂的敬意。",
+        img: "page_08.jpg",
+        fallback: "https://placehold.co/1280x720/e2eadf/2e261e?text=Page+8%3A+The+Forest+Prince"
+      },
+      {
+        label: "第 9 頁 / 12",
+        title: "第 9 頁 ｜ 甦醒與和解的微光",
+        text: "一聲清脆的鳥鳴劃破晨霧，少女緩緩睜開淺灰藍色的雙眼，紫羅蘭色的微光化作晶瑩露珠消散在空氣中。她向精靈工匠與王子露出久違的笑容，也決定帶著森林的勇氣回到城堡，向繼母王后伸出和解的手。那一刻，青銅手鏡不再映照妒忌，只留下一片平靜的月色。",
+        img: "page_09.jpg",
+        fallback: "https://placehold.co/1280x720/f4eedc/2e261e?text=Page+9%3A+Awakening+%26+Reconciliation"
+      },
+      {
+        label: "第 10 頁 / 12",
+        title: "第 10 頁 ｜ 月光下的森林與宮廷之約",
+        text: "盛大的宮廷慶典在星光與燈火中展開，少女換上月光銀與淡金刺繡絲絨古典長禮服，髮間依然別著那圈白色小雛菊花環。她與年輕王子並肩站在露台上，遠方傳來森林精靈工匠們敲響木琴的祝福；繼母王后放下了執念，在庭院深處望見這幅溫暖畫面。從此，善意與友誼成為王國最長久的歌謠。",
+        img: "page_10.jpg",
+        fallback: "https://placehold.co/1280x720/d9e0ea/2e261e?text=Page+10%3A+Moonlight+Celebration"
+      },
+      {
+        label: "封底 / 12",
+        title: "封底 ｜ 善意與友誼，是王國最長久的歌謠",
+        text: "《白雪公主》原創改編數位繪本 ｜ 共 10 頁故事與插圖（含封面與封底共 12 頁）。歐洲古典童書手繪水彩與色鉛筆插畫風格。",
+        img: "page_03.jpg",
+        fallback: "https://placehold.co/1280x720/283a2c/f5efe4?text=Back+Cover%3A+Thank+You+for+Reading"
+      }
+    ];
+
+    // =========================================================================
+    // 2. 狀態與 DOM 元素綁定
+    // =========================================================================
+    let currentIndex = 0;
+    let speechRate = 1.0;
+    let speechState = 'idle'; // 'idle' | 'playing' | 'paused'
+    let currentUtterance = null;
+    const synth = window.speechSynthesis || null;
+
+    const elTitle = document.getElementById('slideTitle');
+    const elText = document.getElementById('slideText');
+    const elImage = document.getElementById('slideImage');
+    const elTopIndicator = document.getElementById('pageIndicatorTop');
+    const elProgressBar = document.getElementById('progressBar');
+    const elBookCard = document.getElementById('bookCard');
+
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnHome = document.getElementById('btnHome');
+    const btnCatalog = document.getElementById('btnCatalog');
+    const btnCloseCatalog = document.getElementById('btnCloseCatalog');
+    const catalogModal = document.getElementById('catalogModal');
+    const catalogList = document.getElementById('catalogList');
+
+    const btnRead = document.getElementById('btnRead');
+    const btnPause = document.getElementById('btnPause');
+    const btnResume = document.getElementById('btnResume');
+    const btnStop = document.getElementById('btnStop');
+    const speechStatus = document.getElementById('speechStatus');
+    const statusDot = document.getElementById('statusDot');
+    const statusLabel = document.getElementById('statusLabel');
+    const rateButtons = document.querySelectorAll('.rate-btn');
+    const toast = document.getElementById('toast');
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // 3. 畫面渲染與翻頁邏輯
+    // =========================================================================
+    function renderSlide(index) {
+      currentIndex = Math.max(0, Math.min(index, storyPages.length - 1));
+      const page = storyPages[currentIndex];
+
+      // 翻頁時自動停止目前朗讀
+      stopSpeech();
+
+      // 重新觸發淡入動畫
+      elBookCard.classList.remove('animate-fade-in');
+      void elBookCard.offsetWidth;
+      elBookCard.classList.add('animate-fade-in');
+
+      elTitle.textContent = page.title;
+      elText.textContent = page.text;
+      elTopIndicator.textContent = page.label;
+
+      // 圖片載入與備援
+      elImage.onerror = function () {
+        this.onerror = null;
+        this.src = page.fallback;
+      };
+      elImage.src = page.img;
+      elImage.alt = page.title;
+
+      // 進度條與按鈕狀態
+      const progress = ((currentIndex + 1) / storyPages.length) * 100;
+      elProgressBar.style.width = `${progress}%`;
+      btnPrev.disabled = currentIndex === 0;
+      btnNext.disabled = currentIndex === storyPages.length - 1;
+    }
+
+    function buildCatalog() {
+      catalogList.innerHTML = '';
+      storyPages.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `text-left px-4 py-3 rounded-xl border transition flex items-center justify-between gap-2 ${
+          idx === currentIndex
+            ? 'bg-[#efe4ce] border-[#b8944e] text-[#2e261e] font-bold'
+            : 'bg-[#fffdf8] hover:bg-[#f2e8d5] border-[#e5dac6] text-[#3a3026]'
+        }`;
+        btn.innerHTML = `<span class="text-sm truncate">${p.title}</span><span class="text-xs text-[#8a7558] shrink-0">${p.label.split(' ')[0]}</span>`;
+        btn.addEventListener('click', () => {
+          renderSlide(idx);
+          catalogModal.classList.add('hidden');
+        });
+        catalogList.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 4. Web Speech API 朗讀控制邏輯 (嚴格依照 4 點互動規則)
+    // =========================================================================
+    function updateSpeechUI() {
+      if (speechState === 'idle') {
+        btnRead.classList.remove('hidden');
+        btnPause.classList.add('hidden');
+        btnResume.classList.add('hidden');
+        btnStop.classList.add('hidden');
+        speechStatus.classList.add('hidden');
+      } else if (speechState === 'playing') {
+        btnRead.classList.add('hidden');
+        btnPause.classList.remove('hidden');
+        btnResume.classList.add('hidden');
+        btnStop.classList.remove('hidden');
+        speechStatus.classList.remove('hidden');
+        statusDot.classList.add('animate-pulse', 'bg-[#e0b872]');
+        statusDot.classList.remove('bg-[#a89885]');
+        statusLabel.textContent = `朗讀中 (${speechRate.toFixed(speechRate % 1 === 0 ? 1 : speechRate === 1.25 ? 2 : 1)}x)`;
+      } else if (speechState === 'paused') {
+        btnRead.classList.add('hidden');
+        btnPause.classList.add('hidden');
+        btnResume.classList.remove('hidden');
+        btnStop.classList.remove('hidden');
+        speechStatus.classList.remove('hidden');
+        statusDot.classList.remove('animate-pulse', 'bg-[#e0b872]');
+        statusDot.classList.add('bg-[#a89885]');
+        statusLabel.textContent = '已暫停';
+      }
+    }
+
+    function startSpeech() {
+      if (!synth) {
+        showToast('您的瀏覽器不支援語音朗讀功能');
+        return;
+      }
+      synth.cancel();
+      const page = storyPages[currentIndex];
+      const textToRead = page.text;
+      currentUtterance = new SpeechSynthesisUtterance(textToRead);
+      currentUtterance.lang = 'zh-TW';
+      currentUtterance.rate = speechRate;
+      currentUtterance.pitch = 1.0;
+
+      // 嘗試優先選取繁體中文語音
+      const voices = synth.getVoices();
+      const zhVoice = voices.find(v => v.lang.includes('zh-TW') || v.lang.includes('cmn-Hant')) || voices.find(v => v.lang.includes('zh'));
+      if (zhVoice) currentUtterance.voice = zhVoice;
+
+      currentUtterance.onstart = () => {
+        speechState = 'playing';
+        updateSpeechUI();
+      };
+      currentUtterance.onend = () => {
+        speechState = 'idle';
+        updateSpeechUI();
+      };
+      currentUtterance.onerror = () => {
+        speechState = 'idle';
+        updateSpeechUI();
+      };
+
+      speechState = 'playing';
+      updateSpeechUI();
+      synth.speak(currentUtterance);
+    }
+
+    function pauseSpeech() {
+      if (!synth || speechState !== 'playing') return;
+      synth.pause();
+      speechState = 'paused';
+      updateSpeechUI();
+    }
+
+    function resumeSpeech() {
+      if (!synth || speechState !== 'paused') return;
+      synth.resume();
+      speechState = 'playing';
+      updateSpeechUI();
+    }
+
+    function stopSpeech() {
+      if (synth) {
+        synth.cancel();
+      }
+      speechState = 'idle';
+      updateSpeechUI();
+    }
+
+    // 綁定按鈕事件
+    btnRead.addEventListener('click', startSpeech);
+    btnPause.addEventListener('click', pauseSpeech);
+    btnResume.addEventListener('click', resumeSpeech);
+    btnStop.addEventListener('click', stopSpeech);
+
+    // 語速切換
+    rateButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        speechRate = parseFloat(btn.dataset.rate);
+        rateButtons.forEach(b => {
+          b.className = 'rate-btn px-2.5 py-1 rounded-full text-xs font-semibold transition bg-[#362d24] text-[#cbbda9] hover:bg-[#473b2f]';
+        });
+        btn.className = 'rate-btn px-2.5 py-1 rounded-full text-xs font-semibold transition bg-[#e3bc7c] text-[#261e16]';
+
+        // 若正在朗讀中，立即以新語速重新朗讀本頁
+        if (speechState === 'playing') {
+          startSpeech();
+        } else if (speechState === 'paused') {
+          updateSpeechUI();
+        }
+      });
+    });
+
+    // 翻頁與導覽事件
+    btnPrev.addEventListener('click', () => renderSlide(currentIndex - 1));
+    btnNext.addEventListener('click', () => renderSlide(currentIndex + 1));
+    btnHome.addEventListener('click', () => renderSlide(0));
+
+    btnCatalog.addEventListener('click', () => {
+      buildCatalog();
+      catalogModal.classList.remove('hidden');
+    });
+    btnCloseCatalog.addEventListener('click', () => catalogModal.classList.add('hidden'));
+    catalogModal.addEventListener('click', (e) => {
+      if (e.target === catalogModal) catalogModal.classList.add('hidden');
+    });
+
+    // 鍵盤左右方向鍵翻頁
+    document.addEventListener('keydown', (e) => {
+      if (!catalogModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') catalogModal.classList.add('hidden');
+        return;
+      }
+      if (e.key === 'ArrowLeft') renderSlide(currentIndex - 1);
+      if (e.key === 'ArrowRight') renderSlide(currentIndex + 1);
+    });
+
+    // 手機左右滑動翻頁
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      const touchEndX = e.changedTouches[0].screenX;
+      const diff = touchStartX - touchEndX;
+      if (Math.abs(diff) > 60) {
+        if (diff > 0) renderSlide(currentIndex + 1);
+        else renderSlide(currentIndex - 1);
+      }
+    }, { passive: true });
+
+    // 初始化
+    window.addEventListener('beforeunload', () => stopSpeech());
+    renderSlide(0);
+  </script>
+</body>
+</html>

@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>精衛填海 — 互動式數位繪本</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入思源宋體與思源黑體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <!-- 載入 Font Awesome 圖示 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    /* 自訂字體與基礎滾動設定 */
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #151f23; /* 深海青黛色背景，襯托棉紙白書頁 */
+      color: #f4efe6;
+      overflow-x: hidden;
+    }
+    .font-serif-tc {
+      font-family: 'Noto Serif TC', serif;
+    }
+    /* 書頁平滑切換動畫 */
+    .page-fade {
+      animation: pageFadeIn 0.35s ease-out;
+    }
+    @keyframes pageFadeIn {
+      from { opacity: 0.4; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* 自訂細緻捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1b282d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3d545c;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #d49a52;
+    }
+    /* 朗讀中脈衝光點 */
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .animate-pulse-dot {
+      animation: pulseDot 1.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased selection:bg-[#d49a52]/30 selection:text-[#172226]">
+
+  <!-- ==================== 頂部導覽列 (紅框配置) ==================== -->
+  <header class="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-2 flex items-center justify-between gap-4">
+    <!-- 左側：書本圖示與書名 -->
+    <button onclick="goToPage(0)" class="flex items-center gap-2.5 text-left group focus:outline-none">
+      <i class="fa-solid fa-book-open text-[#d49a52] text-lg sm:text-xl transition-transform group-hover:scale-110"></i>
+      <span class="font-serif-tc font-bold text-base sm:text-lg tracking-wider text-[#f4efe6] group-hover:text-[#d49a52] transition-colors">
+        精衛填海
+      </span>
+    </button>
+
+    <!-- 右側：頁碼膠囊與目錄按鈕 -->
+    <div class="flex items-center gap-2.5">
+      <div id="header-page-badge" class="px-3.5 py-1.5 rounded-full bg-[#213137] border border-[#32464e] text-[#e6dfd3] text-xs sm:text-sm font-medium tracking-wide">
+        第 1 頁 / 12
+      </div>
+      <button id="btn-toc" onclick="openToc()" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#213137] hover:bg-[#2c4048] border border-[#32464e] text-[#f4efe6] text-xs sm:text-sm font-medium transition-colors active:scale-95">
+        <i class="fa-solid fa-list-ul text-[#d49a52]"></i>
+        <span>目錄</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 中央繪本主卡片 (內框) ==================== -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-col justify-center">
+    <!-- 內頁專用：棉紙白主卡片（第 1～10 頁顯示，排版完全不變） -->
+    <div id="book-card" class="w-full bg-[#fbf8f3] text-[#2b2620] rounded-2xl shadow-2xl border border-[#e6dfd3] overflow-hidden flex flex-col transition-all">
+      
+      <!-- 卡片頂部標題列 -->
+      <div class="flex items-center justify-between px-5 sm:px-8 pt-5 pb-3 border-b border-[#ece5d9]">
+        <h1 id="page-title" class="font-serif-tc font-bold text-lg sm:text-2xl text-[#223138] tracking-wide truncate pr-3">
+          封面｜精衛填海
+        </h1>
+        <!-- 右上角「親子共讀」徽章 -->
+        <div class="shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f3eadb] border border-[#e2d2b5] text-[#8c5a2b] text-xs font-medium">
+          <i class="fa-solid fa-feather-pointed text-[#c85a3a]"></i>
+          <span>親子共讀</span>
+        </div>
+      </div>
+
+      <!-- 卡片內容區（可滑動翻頁） -->
+      <div id="page-content" class="px-5 sm:px-8 py-4 sm:py-5 flex flex-col items-center gap-4 page-fade">
+        <!-- 16:9 繪本插圖容器 -->
+        <div id="illustration-wrapper" class="w-full max-w-[860px] aspect-video rounded-xl overflow-hidden bg-[#efeae0] border border-[#e2d9c8] shadow-inner relative flex items-center justify-center">
+          <img id="page-image" src="" alt="繪本插圖" class="w-full h-full object-contain transition-opacity duration-300" onerror="this.src='https://placehold.co/1280x720/efeae0/5e4f3e?text=精衛填海+插圖載入中'">
+          <!-- 封面 / 封底 專用文字覆蓋層 -->
+          <div id="cover-overlay" class="hidden absolute inset-0 bg-[#172226]/90 flex flex-col items-center justify-center text-center p-6 sm:p-10">
+            <p id="cover-subtitle-top" class="text-[#d49a52] text-xs sm:text-sm tracking-[0.25em] font-medium mb-3">
+              東方古典神話數位繪本
+            </p>
+            <h2 id="cover-main-title" class="font-serif-tc font-black text-4xl sm:text-6xl text-[#fbf8f3] tracking-[0.15em] mb-5">
+              精衛填海
+            </h2>
+            <div class="w-16 h-1 bg-[#c85a3a] rounded-full mb-5"></div>
+            <p id="cover-desc" class="font-serif-tc text-sm sm:text-lg text-[#d6d0c4] max-w-xl leading-relaxed">
+              只要心裡握著溫柔與不放棄，<br>再小的力量，也能在時間裡留下最響亮的回聲。
+            </p>
+          </div>
+        </div>
+
+        <!-- 故事朗讀文字框 -->
+        <div id="text-box" class="w-full max-w-[860px] bg-[#f7f2ea] border border-[#e6ddd0] rounded-xl px-5 sm:px-7 py-3.5 sm:py-4 text-center">
+          <p id="page-text" class="font-serif-tc text-base sm:text-lg text-[#2f2a24] leading-[1.85] tracking-wide">
+            <!-- JS 動態填入文字 -->
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 封面 / 封底專用：深色雙線框滿版卡片（依紅框排版配置） -->
+    <div id="cover-back-card" class="hidden w-full min-h-[420px] sm:min-h-[500px] lg:min-h-[540px] bg-[#1a262b] rounded-2xl border border-[#2f4249] p-4 sm:p-6 shadow-2xl flex items-center justify-center page-fade">
+      <div class="w-full h-full min-h-[388px] sm:min-h-[452px] lg:min-h-[492px] rounded-xl border border-[#32464e] flex flex-col items-center justify-center text-center px-6 py-12">
+        <!-- 封面內容 -->
+        <div id="cover-inner" class="flex flex-col items-center">
+          <p class="text-[#d49a52] text-xs sm:text-sm tracking-[0.25em] font-medium mb-4 sm:mb-5">
+            東方古典神話數位繪本
+          </p>
+          <h2 class="font-serif-tc font-black text-4xl sm:text-6xl text-[#fbf8f3] tracking-[0.15em] mb-5 sm:mb-6">
+            精衛填海
+          </h2>
+          <div class="w-16 h-1 bg-[#c85a3a] rounded-full mb-5 sm:mb-6"></div>
+          <p class="font-serif-tc text-sm sm:text-lg text-[#d6d0c4] leading-relaxed mb-8 sm:mb-10">
+            只要心裡握著溫柔與不放棄，<br>再小的力量，也能在時間裡留下最響亮的回聲。
+          </p>
+          <button onclick="nextPage()" class="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#d49a52] hover:bg-[#e0a761] text-[#172226] text-sm sm:text-base font-bold tracking-wide transition-all shadow-lg active:scale-95">
+            <span>開始閱讀</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </button>
+        </div>
+
+        <!-- 封底內容 -->
+        <div id="back-inner" class="hidden flex flex-col items-center">
+          <h2 class="font-serif-tc font-bold text-3xl sm:text-5xl text-[#fbf8f3] tracking-[0.2em] mb-5 sm:mb-6">
+            — 全書完 —
+          </h2>
+          <div class="w-10 h-[2px] bg-[#d49a52] rounded-full mb-5 sm:mb-6"></div>
+          <p class="font-serif-tc text-sm sm:text-base text-[#e6dfd3]/90 tracking-wider mb-8 sm:mb-10">
+            《精衛填海》數位繪本
+          </p>
+          <button onclick="goToPage(0)" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#24343a] hover:bg-[#2f4249] border border-[#455c64] text-[#f4efe6] text-sm font-medium tracking-wide transition-all active:scale-95">
+            <i class="fa-solid fa-rotate-left text-xs"></i>
+            <span>回到封面重新閱讀</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片下方細進度條 -->
+    <div class="w-full max-w-[860px] mx-auto mt-3.5 px-1">
+      <div class="w-full h-1.5 bg-[#233339] rounded-full overflow-hidden">
+        <div id="progress-bar" class="h-full bg-[#d49a52] rounded-full transition-all duration-300" style="width: 8.33%;"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 底部控制列 (紅框配置) ==================== -->
+  <footer class="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-4 pt-2">
+    <div class="w-full bg-[#1d2b30] border border-[#2f4249] rounded-2xl px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      
+      <!-- 左側：上一頁 / 下一頁 按鈕 -->
+      <div class="flex items-center gap-2.5">
+        <button id="btn-prev" onclick="prevPage()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2a3c43] hover:bg-[#364c54] disabled:opacity-40 disabled:cursor-not-allowed text-[#f4efe6] text-sm font-medium transition-colors active:scale-95">
+          <i class="fa-solid fa-chevron-left text-xs"></i>
+          <span>上一頁</span>
+        </button>
+        <button id="btn-next" onclick="nextPage()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#d49a52] hover:bg-[#e0a761] disabled:opacity-40 disabled:cursor-not-allowed text-[#172226] text-sm font-bold transition-colors active:scale-95">
+          <span>下一頁</span>
+          <i class="fa-solid fa-chevron-right text-xs"></i>
+        </button>
+      </div>
+
+      <!-- 右側：語音朗讀控制區 + 語速選擇 -->
+      <div class="flex flex-wrap items-center gap-3 ml-auto">
+        
+        <!-- 狀態 1：待機（顯示綠色「朗讀」按鈕） -->
+        <div id="tts-idle-controls" class="flex items-center">
+          <button onclick="startReading()" class="flex items-center gap-2 px-5 py-2 rounded-xl bg-[#2d6a56] hover:bg-[#367c65] text-[#f4efe6] text-sm font-bold transition-colors shadow-sm active:scale-95">
+            <i class="fa-solid fa-volume-high"></i>
+            <span>朗讀</span>
+          </button>
+        </div>
+
+        <!-- 狀態 2：朗讀中（狀態標籤 + 橘色暫停 + 停止） -->
+        <div id="tts-playing-controls" class="hidden flex items-center gap-2">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#23353b] border border-[#324a52] text-[#d49a52] text-xs font-medium">
+            <span class="w-2 h-2 rounded-full bg-[#d49a52] animate-pulse-dot"></span>
+            <span id="tts-playing-label">朗讀中 (1.0x)</span>
+          </div>
+          <button onclick="pauseReading()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#d98218] hover:bg-[#eb9123] text-white text-sm font-bold transition-colors active:scale-95">
+            <i class="fa-solid fa-pause text-xs"></i>
+            <span>暫停</span>
+          </button>
+          <button onclick="stopReading()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#c84b31] hover:bg-[#dc593d] text-white text-sm font-bold transition-colors active:scale-95" title="停止朗讀">
+            <i class="fa-solid fa-stop text-xs"></i>
+            <span>停止</span>
+          </button>
+        </div>
+
+        <!-- 狀態 3：已暫停（狀態標籤 + 翠綠色繼續 + 停止） -->
+        <div id="tts-paused-controls" class="hidden flex items-center gap-2">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#23353b] border border-[#324a52] text-[#b8b0a2] text-xs font-medium">
+            <span class="w-2 h-2 rounded-full bg-[#b8b0a2]"></span>
+            <span>已暫停</span>
+          </div>
+          <button onclick="resumeReading()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#109876] hover:bg-[#14b089] text-white text-sm font-bold transition-colors active:scale-95">
+            <i class="fa-solid fa-play text-xs"></i>
+            <span>繼續</span>
+          </button>
+          <button onclick="stopReading()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#3c484c] hover:bg-[#4e5d62] text-[#f4efe6] text-sm font-bold transition-colors active:scale-95" title="停止朗讀">
+            <i class="fa-solid fa-stop text-xs"></i>
+            <span>停止</span>
+          </button>
+        </div>
+
+        <!-- 語速選擇區 -->
+        <div class="flex items-center gap-1.5 pl-2 border-l border-[#32464e]">
+          <span class="text-xs text-[#9fb1b7] mr-1">語速</span>
+          <button data-rate="1.0" onclick="setSpeed(1.0)" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-colors bg-[#d49a52] text-[#172226]">
+            1.0x
+          </button>
+          <button data-rate="1.25" onclick="setSpeed(1.25)" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-colors text-[#d6d0c4] hover:bg-[#2a3c43]">
+            1.25x
+          </button>
+          <button data-rate="1.5" onclick="setSpeed(1.5)" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-colors text-[#d6d0c4] hover:bg-[#2a3c43]">
+            1.5x
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部提示小字 -->
+    <p class="text-center text-[11px] sm:text-xs text-[#7d9197] mt-2.5 tracking-wide">
+      支援鍵盤左右方向鍵翻頁與手機左右滑動翻頁｜翻頁時會自動停止目前朗讀
+    </p>
+  </footer>
+
+  <!-- ==================== 目錄彈跳視窗 (Modal) ==================== -->
+  <div id="toc-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0d1417]/80 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-[#fbf8f3] text-[#223138] rounded-2xl shadow-2xl border border-[#e6dfd3] overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-6 py-4 border-b border-[#ece5d9] flex items-center justify-between bg-[#f5efe6]">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-book-bookmark text-[#c85a3a]"></i>
+          <h3 class="font-serif-tc font-bold text-lg">繪本目錄</h3>
+        </div>
+        <button onclick="closeToc()" class="w-8 h-8 rounded-full hover:bg-[#e6ddd0] flex items-center justify-center text-[#5c5346] transition-colors">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="toc-list" class="p-3 overflow-y-auto flex flex-col gap-1.5">
+        <!-- JS 動態產生目錄清單 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JavaScript 邏輯 ==================== -->
+  <script>
+    // 1. 繪本完整資料（共 12 頁：封面 + 第 1～10 頁 + 封底）
+    const bookPages = [
+      {
+        type: 'cover',
+        label: '封面',
+        title: '精衛填海',
+        subtitle: '東方古典神話數位繪本',
+        text: '歡迎來到《精衛填海》數位繪本。只要心裡握著溫柔與不放棄，再小的力量，也能在時間裡留下最響亮的回聲。',
+        image: ''
+      },
+      {
+        type: 'story',
+        label: '第 1 頁',
+        title: '山谷裡的寶藏',
+        text: '在遙遠又溫暖的北方山谷，住著一位愛笑的少女。她最喜歡跟著父親在草坡上散步，聽風穿過芒草的沙沙聲，也總愛把山溪邊會反光的小石子收進口袋，當作一天裡最珍貴的寶藏。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T6yjFxm1on41iw953QYit_8CItVZJiLcPQSF1NTyFV3egnfr9-hmm9WO9IFGUQ2Mtr-kfTY3QA90oydQBvqsw0MDwaAN5x6RIOzxZ00rmmj6RVb9sobAp6ymcgbICtEB92mn9L6ASkE3TMXY66kE3dHB8KatMF_XLUQKdGg3G2nft71R6F5I_1GEE69bIGtVk7_DPsYGqpCpO71i-zwH9Z378B_bpAOEZzHOD-gyDKFfHHWcY_Kj1pqMzGB2H2Hx3lLYLShwUvEA5Cnr3Uuq7xmfmcULOrV0jA94BeIqefZg4oiebEnDLiQiEWN6a7uA6h20lyB-aWsbFwQoXKb11m7=s0'
+      },
+      {
+        type: 'story',
+        label: '第 2 頁',
+        title: '第一次看見大海',
+        text: '第一次來到海邊時，少女忍不住驚呼出聲。眼前是一片無邊無際的藍，浪花追著白沙唱起輕快的歌。她張開雙臂迎著海風，心裡悄悄許下願望，希望能乘著小木船，去看看海中央藏著什麼星星。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T6YFR_tLm91y52MUNNaMuKc1gz8TmGVzgUsZADeALWQ8-K5KlzY0OGrGv5bf3vF9nBFFd37XNVA8vjRJZRSkNMOakJzfy6Ritp4PggLfl92kkoN7QF8Z15AjvRoT2EZtZRboK0BQvUAKfVi19_g6miLW624v8FEXPZtPaxJOFikENT7DiR8WvugZ9OQhX6PtXGoV-s5MTN5LsNcaSFxp4iLIV9pJqBg0PebLtxCvVOrKiyoOIcOhEjNOsP6Gcu1pdUZgsV_vQzD_Act_hvWzdLxS5vRaNcUq4apArWgkG7k0AMYkq1-RwBbG4Wv2YBrFWItXU3sqdRwoezp6niET7Qe=s0'
+      },
+      {
+        type: 'story',
+        label: '第 3 頁',
+        title: '突如其來的風暴',
+        text: '誰料海天忽然暗了下來，厚重的烏雲像翻湧的墨毯壓頂而來。狂風捲起高高的水牆，小木船在浪尖顛簸搖晃。少女緊緊抓著船緣，迎著鹹澀的雨霧高聲呼喊，卻再也聽不見岸上的回音。',
+        image: 'https://placehold.co/1280x720/2b3a42/f4efe6?text=第+3+頁：突如其來的風暴'
+      },
+      {
+        type: 'story',
+        label: '第 4 頁',
+        title: '化作精衛鳥',
+        text: '風暴散去後，海面恢復了令人心疼的安靜。忽然，一聲清亮鳴叫從泡沫間升起，化作一隻停不住翅膀的小鳥。她不再是脆弱的旅人，而是帶著微光的新生，替沒說完的告別找到了形狀。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T7iLhkqYN6G0-g5Mc5qNsLt-Z7FE7FidITx0K6beGX6CVw-8pSk4NMLo0KuZE6YgDSIZZSlftjx3YnRxfrVcD_tmqvT-BAY_UMMiRhvQcZQP8F-d6sIrqEj-pnII-thqjywUi6TehqKIijMQpPut3KqUjN_DZRN8BpIiQpekHgDst8df7bfIGdbPVulwRWWv-Mvbgjz2rgSDuoKeB82bmBGTxNQS-eF1EkKvL-zRZHyJfXUPJgYHDMQBKztWhGheXCXME3NQgjtRs_WhS6yY_8l9Pe6qZWsaP_UCH7MoWfnEx-8k0v8mI0dJ7ZG60bCsQEZsG7I0Gio886o_0QWN976=s0'
+      },
+      {
+        type: 'story',
+        label: '第 5 頁',
+        title: '許下小小的心願',
+        text: '小鳥落在濕潤的黑礁石上，仰望浩瀚無邊的潮汐。她沒有哭太久，只是輕輕揚起紅喙說：「既然你奪走了我的歸途，我就一點一滴把你填平，讓以後出海的人都不必再害怕。」',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T5cNQdpzBVkkS_1paJF1xELAjDRVcBJMhRDLn3KpwcrZN2XqDQaUXD61zaMdua1KRpL0mnWRurH6NkMhBhhYisOVVH_WiZ4nbp5jBmOrcR_R9MTpEtDLlTNOoDRMIwpU1xJbxU1c-_b8y_UcqYkWvyL3yuXx_eqayN5Ao9YeWLsgIT26EY2ljaJzc2NGDN06EghusCcDrmrxUw_3rkveqgDLE2KTXJMaO23gfxzlpbJxuWlm45mUzSnMc5V-m1Vo0N7596kHcPiNB0vPdbFNFcsPpjqA1Fwxi2-2ZkCDqKLQbHp9o-Xf-8a1SWPxCYTSguBgQ1ZVBq1J4Ph57S6e13P=s0'
+      },
+      {
+        type: 'story',
+        label: '第 6 頁',
+        title: '第一根小樹枝',
+        text: '隔天破曉，她飛入林間叼起一根帶嫩芽的細柳枝，又振翅回到岸邊，俐落地往浪裡一投。海浪打了個轉便吞沒了樹枝，她卻只是抖抖羽毛，笑著再飛回樹林尋找下一根。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T764TpJpgUw_Ge0fUnT2oEdFIDfqb3o7joQ7sBUhswwtLjxNuMoFMFgeMQiV4harj_sAIl_ADKur7PBG6lY_s_Tbry81MYicEiXo9VD2LEULn8qCkS4aSU-b3bzs_bwG4SnsrIREcNtR1kySScje8y8U9TruAPvYdeRbSmtLtYcAfIMlvj1XJacsqyAeyyuJEPR0RAI0fTf5RACE90DqnT_sn-ehcxeaWY06IiFvtAYGUrTtvMhF30MWQ8ZeHiXGYEpWeAqbde1IrIE6NQeVwWnQgnzqvNzv-R8ZC0mZy4rl6gkRsrOvxTn5zCquZfgcGfZotuHIQ1rfXMT3nepo8YO=s0'
+      },
+      {
+        type: 'story',
+        label: '第 7 頁',
+        title: '風雨無阻的旅程',
+        text: '春花開了、夏蟬鳴了、秋葉染紅了山坡、冬雪覆蓋了屋瓦。無論晴雨或風雪，她每天都在天與海之間來回穿梭，嘴裡銜著石子與枯枝，把日復一日的執著畫成最美的航線。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T4s2_pIS2BAoq9tg4RSttiSO29gC77bXZs_KMbC6rkzY6d3yWW2TGypL_tsPfAn6uc_ia58HyiUhUYRBVYmmT_08BEVIOTMtxM2uTMJZJ1rwMME_kaXPqdF4DOUBFpvZxgY8-s68DHry9pOIbd2eqVPKoRc_hogJ4hmugkHst1VjsGQXbvcro-TsmJSLenMepepJIL0xoR5vZJ9mIvNVVu5T2jKNJs7gKpX8qozwAx6NJ7B1XomrqmsnzxzdGPcCV8qa0PLuxG2W9kcgWtPtvatnZ2iuG7erWMNQX5NdMlWQzPlNJe9y_cLFZum6BC1xjh-q4VaEKeum0goYfYii2Gc=s0'
+      },
+      {
+        type: 'story',
+        label: '第 8 頁',
+        title: '海鷗與微風的陪伴',
+        text: '日子久了，海岸不再只有孤單的拍擊聲。白海鷗願意與她並肩巡航，微風替她托起雲朵，連原本喧鬧的浪潮，聽見熟悉的鳴叫時，也學會放慢腳步，溫柔地回應。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T6BzvXMGp83J-f7PAalETbbNDX4Nvn2OZ5gHacKtpioPXzgwPLRuR9pNBA-9hyERf8wHooA6E_05E56M5tjqCLqkwdrzHoZghi4TYMwEHcFMSn9o9xfGvxLUiAsLWjzyidItW3AW9hQycazKRRB3egqteMjhS7z8TjPnN5kLwexNDieAB1jHe9E7CU5WJi7KU3pMkW8czbt57y6Z3riAbaNXRMk5Wsz4LTYpDRj-AsN1nNMamJ3mKsxvTrZgfTH3JEhDKZrBypHucPicmwUvcD3KxWtMOi0y-yqzIvLC0BEHxQauOg8koIWW0cXEkvqrHnG6l5eF96DWYEADc2CM9Fl=s0'
+      },
+      {
+        type: 'story',
+        label: '第 9 頁',
+        title: '石頭堆成的小島',
+        text: '大海依然寬廣，沒有立刻變成平地，但那些被丟下的石子與木枝，卻在淺灘聚成一座會發光的小礁島。岸邊的孩子指著它笑著說，那是勇敢留給世界的記號。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T6K7uVfKxsxJnFHBUMqI6PQVU5BGKI8vv7QYKeLFpkfrVhnpyEX44ggIWqgsEycVYMXeAKOuVJn1-vdXJOtJSIgjFb_xz89NaTp2Y7GmvFqSThVgXyXmzcA267yYWORY_uQfDIVnfjjYdG0mvFfGC6mwMApu1fj5i8nP2gX9f2QeGEQu469_IYQ6KX6O95Op7FHgxaZMUmoeBPfen8IaOWcBgMeFlapuEFI0zuqbYrYS_wpm0pPZIVuYOKofw3ydCh558oXCQGpnONGINaFxMwTU0d3jAknvFCdtV7xOwUoXhOdMBrBmPXIz_hK_dI_2r0ce540q876qaUytUpoWtEz=s0'
+      },
+      {
+        type: 'story',
+        label: '第 10 頁',
+        title: '永遠飛翔的歌聲',
+        text: '直到今天，當你在海邊聽見清脆的呼喚，別忘了抬頭看看天空。只要心裡握著溫柔與不放棄，再小的力量，也能在時間裡留下最響亮的回聲。',
+        image: 'https://lh3.googleusercontent.com/gg/AATV_T4RIPzeb6weeBAR74qkxw0I1wLa1aBJCWum8YGwpSBsgI9uwYqyxD-XE5yTk3rF-tL4A-ezuMB1b9ammoXVLNYMHjKtvyN89xKhsMcB3L7yEm-0TPIrEzwusvsLj6hHdLA2DcKIzyGZL_oReT7S04DJN_I6EYIwfm-G-OEnkl--0UDUOz1OeJ8zAxQsHJCT-8F1kqdxY56Fy7Vzojt7lTc-CgAH2iWRnhATDi7kMrogUanr8nhiEG0UfMoAnuQIEu4AWeDYNfauP9yCcOPMCumAnOX5GLlqLP7iB8i-dLXMqz3Qz7y4fyS6nucUhAFT9P3b2ABdLAfn8FucdNN5ZOyv=s0'
+      },
+      {
+        type: 'back',
+        label: '封底',
+        title: '謝謝聆聽',
+        subtitle: '《精衛填海》數位繪本',
+        text: '《精衛填海》數位繪本共 10 頁完整故事與插圖配對。感謝你的陪伴與聆聽。',
+        image: ''
+      }
+    ];
+
+    // 2. 狀態變數
+    let currentIndex = 0;
+    let currentSpeed = 1.0;
+    let synth = window.speechSynthesis;
+    let currentUtterance = null;
+    let ttsState = 'idle'; // 'idle' | 'playing' | 'paused'
+
+    // 3. 初始化頁面
+    function initBook() {
+      renderToc();
+      renderPage(currentIndex);
+    }
+
+    // 4. 渲染當前頁面
+    function renderPage(index) {
+      const page = bookPages[index];
+      const total = bookPages.length;
+
+      // 更新頂部頁碼（封面顯示「封面 / 12」、封底顯示「封底 / 12」、內頁顯示「第 X 頁 / 12」）
+      const headerBadge = document.getElementById('header-page-badge');
+      if (page.type === 'cover') {
+        headerBadge.textContent = `封面 / ${total}`;
+      } else if (page.type === 'back') {
+        headerBadge.textContent = `封底 / ${total}`;
+      } else {
+        headerBadge.textContent = `${page.label} / ${total}`;
+      }
+
+      const bookCard = document.getElementById('book-card');
+      const coverBackCard = document.getElementById('cover-back-card');
+      const coverInner = document.getElementById('cover-inner');
+      const backInner = document.getElementById('back-inner');
+
+      if (page.type === 'cover' || page.type === 'back') {
+        // 封面 / 封底：切換為深色雙線框滿版卡片，隱藏內頁白框
+        bookCard.classList.add('hidden');
+        coverBackCard.classList.remove('hidden');
+
+        if (page.type === 'cover') {
+          coverInner.classList.remove('hidden');
+          backInner.classList.add('hidden');
+        } else {
+          coverInner.classList.add('hidden');
+          backInner.classList.remove('hidden');
+        }
+
+        // 觸發淡入動畫
+        coverBackCard.classList.remove('page-fade');
+        void coverBackCard.offsetWidth;
+        coverBackCard.classList.add('page-fade');
+      } else {
+        // 故事內頁（第 1～10 頁）：維持原本白底卡片排版不變
+        coverBackCard.classList.add('hidden');
+        bookCard.classList.remove('hidden');
+
+        document.getElementById('page-title').textContent = `${page.label}｜${page.title}`;
+
+        const imgEl = document.getElementById('page-image');
+        const coverOverlay = document.getElementById('cover-overlay');
+        coverOverlay.classList.add('hidden');
+        imgEl.classList.remove('opacity-0');
+        imgEl.src = page.image;
+        imgEl.alt = page.title;
+        document.getElementById('page-text').textContent = page.text;
+
+        // 觸發淡入動畫
+        const contentEl = document.getElementById('page-content');
+        contentEl.classList.remove('page-fade');
+        void contentEl.offsetWidth;
+        contentEl.classList.add('page-fade');
+      }
+
+      // 更新底部進度條
+      const percent = ((index + 1) / total) * 100;
+      document.getElementById('progress-bar').style.width = `${percent}%`;
+
+      // 更新上一頁 / 下一頁按鈕狀態
+      document.getElementById('btn-prev').disabled = index === 0;
+      document.getElementById('btn-next').disabled = index === total - 1;
+
+      // 更新目錄高亮
+      updateTocHighlight();
+    }
+
+    // 5. 翻頁控制（翻頁時自動停止朗讀）
+    function goToPage(index) {
+      if (index < 0 || index >= bookPages.length) return;
+      stopReading();
+      currentIndex = index;
+      renderPage(currentIndex);
+      closeToc();
+    }
+
+    function prevPage() {
+      if (currentIndex > 0) goToPage(currentIndex - 1);
+    }
+
+    function nextPage() {
+      if (currentIndex < bookPages.length - 1) goToPage(currentIndex + 1);
+    }
+
+    // 6. 目錄 Modal 操作
+    function renderToc() {
+      const list = document.getElementById('toc-list');
+      list.innerHTML = '';
+      bookPages.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'toc-item w-full text-left px-4 py-2.5 rounded-xl flex items-center justify-between transition-colors hover:bg-[#efe7d8]';
+        btn.dataset.index = idx;
+        btn.onclick = () => goToPage(idx);
+        btn.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-[#e6ddd0] text-[#5c5346]">${p.label}</span>
+            <span class="font-serif-tc font-medium text-sm sm:text-base text-[#223138]">${p.title}</span>
+          </div>
+          <i class="fa-solid fa-chevron-right text-xs text-[#b0a695]"></i>
+        `;
+        list.appendChild(btn);
+      });
+    }
+
+    function updateTocHighlight() {
+      document.querySelectorAll('.toc-item').forEach((el) => {
+        const idx = Number(el.dataset.index);
+        if (idx === currentIndex) {
+          el.classList.add('bg-[#f0e3cb]', 'border', 'border-[#d49a52]/60');
+        } else {
+          el.classList.remove('bg-[#f0e3cb]', 'border', 'border-[#d49a52]/60');
+        }
+      });
+    }
+
+    function openToc() {
+      document.getElementById('toc-modal').classList.remove('hidden');
+    }
+
+    function closeToc() {
+      document.getElementById('toc-modal').classList.add('hidden');
+    }
+
+    // 點擊遮罩關閉目錄
+    document.getElementById('toc-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'toc-modal') closeToc();
+    });
+
+    // 7. 語音朗讀 (Web Speech API) 三態控制
+    function updateTtsUI(state) {
+      ttsState = state;
+      const idleEl = document.getElementById('tts-idle-controls');
+      const playEl = document.getElementById('tts-playing-controls');
+      const pauseEl = document.getElementById('tts-paused-controls');
+
+      idleEl.classList.add('hidden');
+      playEl.classList.add('hidden');
+      pauseEl.classList.add('hidden');
+
+      if (state === 'idle') {
+        idleEl.classList.remove('hidden');
+      } else if (state === 'playing') {
+        playEl.classList.remove('hidden');
+        document.getElementById('tts-playing-label').textContent = `朗讀中 (${currentSpeed.toFixed(currentSpeed === 1 ? 1 : 2).replace(/\.00$/, '.0')}x)`;
+      } else if (state === 'paused') {
+        pauseEl.classList.remove('hidden');
+      }
+    }
+
+    function startReading() {
+      if (!('speechSynthesis' in window)) return;
+      synth.cancel();
+
+      const page = bookPages[currentIndex];
+      // 僅朗讀故事內文，排除左上角的頁碼與章節標題
+      const textToRead = page.text;
+
+      currentUtterance = new SpeechSynthesisUtterance(textToRead);
+      currentUtterance.lang = 'zh-TW';
+      currentUtterance.rate = currentSpeed;
+      currentUtterance.pitch = 1.05;
+
+      // 嘗試挑選繁體中文語音
+      const voices = synth.getVoices();
+      const zhVoice = voices.find(v => v.lang.includes('zh-TW') || v.lang.includes('cmn-Hant')) || voices.find(v => v.lang.startsWith('zh'));
+      if (zhVoice) currentUtterance.voice = zhVoice;
+
+      currentUtterance.onend = () => {
+        updateTtsUI('idle');
+      };
+      currentUtterance.onerror = () => {
+        updateTtsUI('idle');
+      };
+
+      synth.speak(currentUtterance);
+      updateTtsUI('playing');
+    }
+
+    function pauseReading() {
+      if (synth.speaking && !synth.paused) {
+        synth.pause();
+        updateTtsUI('paused');
+      }
+    }
+
+    function resumeReading() {
+      if (synth.paused) {
+        synth.resume();
+        updateTtsUI('playing');
+      }
+    }
+
+    function stopReading() {
+      if (synth.speaking || synth.paused) {
+        synth.cancel();
+      }
+      updateTtsUI('idle');
+    }
+
+    function setSpeed(rate) {
+      currentSpeed = rate;
+      // 更新按鈕樣式
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        const r = parseFloat(btn.dataset.rate);
+        if (r === rate) {
+          btn.classList.add('bg-[#d49a52]', 'text-[#172226]');
+          btn.classList.remove('text-[#d6d0c4]', 'hover:bg-[#2a3c43]');
+        } else {
+          btn.classList.remove('bg-[#d49a52]', 'text-[#172226]');
+          btn.classList.add('text-[#d6d0c4]', 'hover:bg-[#2a3c43]');
+        }
+      });
+
+      // 若正在朗讀中，立即以新語速重新朗讀本頁
+      if (ttsState === 'playing') {
+        startReading();
+      }
+    }
+
+    // 8. 鍵盤左右方向鍵翻頁
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') prevPage();
+      if (e.key === 'ArrowRight') nextPage();
+      if (e.key === 'Escape') closeToc();
+    });
+
+    // 9. 手機左右滑動翻頁
+    let touchStartX = 0;
+    let touchEndX = 0;
+    const bookCard = document.getElementById('book-card');
+    bookCard.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    bookCard.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      const diff = touchStartX - touchEndX;
+      if (Math.abs(diff) > 50) {
+        if (diff > 0) nextPage();
+        else prevPage();
+      }
+    }, { passive: true });
+
+    // 啟動繪本
+    window.onload = initBook;
+  </script>
+</body>
+</html>

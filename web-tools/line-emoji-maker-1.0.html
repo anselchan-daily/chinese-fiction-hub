@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LINE表情貼自動化助手 1.0 | 安賽爾's日常筆記</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip for downloading complete emoji pack -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            emoji: {
+              DEFAULT: '#A65F70',
+              dark: '#713B4B',
+              glow: 'rgba(166, 95, 112, 0.25)',
+            },
+            line: {
+              DEFAULT: '#06C755',
+              dark: '#05a646',
+            },
+            surface: {
+              bg: '#F7EEE5',
+              card: '#DDAEAD',
+              sub: '#713B4B',
+              border: '#713B4B',
+              input: '#713B4B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F7EEE5;
+      color: #e2e8f0;
+      scroll-behavior: smooth;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F7EEE5;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #DDAEAD;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A65F70;
+    }
+    .checkerboard {
+      background-image:
+        linear-gradient(45deg, #DDAEAD 25%, transparent 25%),
+        linear-gradient(-45deg, #DDAEAD 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #DDAEAD 75%),
+        linear-gradient(-45deg, transparent 75%, #DDAEAD 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+    .prompt-tag {
+      color: #fb923c;
+      background-color: rgba(251, 146, 60, 0.14);
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-weight: 600;
+    }
+    .prompt-blue {
+      color: #60a5fa;
+    }
+    .grid-line-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      margin-left: -1.5px;
+      background-color: #06C755;
+      box-shadow: 0 0 6px rgba(6, 199, 85, 0.9);
+      cursor: col-resize;
+      z-index: 20;
+      touch-action: none;
+    }
+    .grid-line-h {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      margin-top: -1.5px;
+      background-color: #38bdf8;
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.9);
+      cursor: row-resize;
+      z-index: 20;
+      touch-action: none;
+    }
+    .editable-orange-box {
+      line-height: 1.6;
+      border: 1px solid #DDAEAD;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .editable-orange-box:hover {
+      border-color: #A65F70;
+      background-color: #713B4B;
+    }
+    .editable-orange-box:focus {
+      outline: none;
+      border-color: #A65F70;
+      box-shadow: 0 0 0 3px rgba(166, 95, 112, 0.25);
+      background-color: #713B4B;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-20">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 hidden items-center gap-3 bg-[#A65F70] text-white px-5 py-3 rounded-xl shadow-2xl border border-[#713B4B] transition-all duration-300">
+    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+    </svg>
+    <span id="toastMessage" class="text-sm font-medium">已成功複製到剪貼簿！</span>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-[#DDAEAD]/95 backdrop-blur-md border-b border-[#713B4B]">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-[#713B4B] border border-[#A65F70] flex items-center justify-center text-orange-400 shrink-0 shadow-lg shadow-[#713B4B]/20">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 5.91 2 10.74c0 4.33 3.55 7.95 8.35 8.63.33.07.77.22.88.5.1.26.07.66.03.92l-.14.84c-.04.25-.2.99.87.54 1.07-.45 5.77-3.4 7.87-5.82C21.37 14.53 22 12.71 22 10.74 22 5.91 17.52 2 12 2z"/>
+              <circle cx="9" cy="10" r="1" fill="currentColor" />
+              <circle cx="15" cy="10" r="1" fill="currentColor" />
+              <path d="M9 13.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5" />
+            </svg>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2 leading-none">
+            <span>LINE表情貼自動化助手</span>
+            <span class="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-400 leading-normal">1.0</span>
+          </h1>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <div class="w-6 h-6 rounded-full overflow-hidden shrink-0 border border-[#A65F70] bg-[#713B4B] flex items-center justify-center">
+            <img
+              src="./anselchan-logo.png"
+              alt="安賽爾's日常筆記 Logo"
+              class="w-full h-full object-cover"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            />
+            <svg class="w-full h-full hidden text-orange-400 p-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8M9.5 9.5h.01M14.5 9.5h.01" />
+            </svg>
+          </div>
+          <p class="leading-none">
+            <span class="text-slate-200 font-medium">安賽爾's日常筆記</span>
+            <span class="mx-1 text-slate-600">|</span>
+            <span class="text-orange-400 font-semibold">飆速製作 LINE 表情貼工廠</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Step Progress Indicator (Orange Theme) -->
+      <div class="flex items-center gap-2 sm:gap-3 bg-[#713B4B] px-4 py-2 rounded-full border border-[#A65F70] text-xs sm:text-sm shadow-inner">
+        <div id="stepBadge1" class="flex items-center gap-1.5 text-white font-semibold transition-colors">
+          <span id="stepCircle1" class="w-6 h-6 rounded-full bg-[#A65F70] text-white flex items-center justify-center text-xs font-bold transition-all">1</span>
+          <span>上傳 (8x5)</span>
+        </div>
+        <div id="stepLine1" class="w-6 h-px bg-[#DDAEAD] transition-colors"></div>
+        <div id="stepBadge2" class="flex items-center gap-1.5 text-slate-400 font-medium transition-colors">
+          <span id="stepCircle2" class="w-6 h-6 rounded-full bg-[#DDAEAD] text-slate-300 flex items-center justify-center text-xs font-bold transition-all">2</span>
+          <span>去背</span>
+        </div>
+        <div id="stepLine2" class="w-6 h-px bg-[#DDAEAD] transition-colors"></div>
+        <div id="stepBadge3" class="flex items-center gap-1.5 text-slate-400 font-medium transition-colors">
+          <span id="stepCircle3" class="w-6 h-6 rounded-full bg-[#DDAEAD] text-slate-300 flex items-center justify-center text-xs font-bold transition-all">3</span>
+          <span>打包</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-8">
+
+    <!-- Top Section: Upload & Steps Guide -->
+    <section id="uploadSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Upload Card (Left) -->
+      <div class="lg:col-span-7 bg-[#DDAEAD] rounded-2xl border border-[#713B4B] p-6 flex flex-col">
+        <h2 class="text-xl font-bold text-white text-center mb-4">上傳您的表情貼原始檔</h2>
+
+        <!-- Spec Info Box -->
+        <div class="bg-[#713B4B] rounded-xl border border-[#A65F70] p-4 mb-5 text-sm text-slate-300 space-y-2">
+          <p class="font-semibold text-white underline decoration-slate-500 underline-offset-4">
+            請上傳 AI 生成的 8×5 網格圖 (JPG/PNG)，圖片需要符合以下規格：
+          </p>
+          <p>(1) 整體為 8 欄 × 5 列 佈局，共 40 張表情貼，總尺寸：<span class="text-sky-400 font-mono font-semibold">2624 × 1632 px</span>（橫向，單格約 328 × 326 px）。</p>
+          <p>(2) 建議使用下方規範好的 Prompt 進行生圖，若發現圖片比例略有偏差，切圖後可點擊工作區「全部自動置中」智慧補正比例。</p>
+          <p class="text-xs text-yellow-400 font-medium pt-1">💡 可以參考下方生圖 <a href="#promptMaster" class="underline font-semibold hover:text-yellow-300">【AI 提示詞大師】</a> 先生成圖片，再使用【LINE 表情貼自動化助手】進行加工。</p>
+        </div>
+
+        <!-- Dimension Warning Banner -->
+        <div id="dimWarning" class="hidden mb-4 p-4 rounded-xl bg-[#713B4B] border border-[#A65F70] text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-amber-300">偵測到圖片尺寸與建議規格不符</p>
+            <p id="dimWarningText">目前尺寸：- × - px（建議 2624 × 1632 px）。仍可強制切圖，或複製指令讓 Gemini 重新調整。</p>
+          </div>
+          <button onclick="copyFixPrompt('ratio')" class="shrink-0 px-3 py-2 rounded-lg bg-[#A65F70] hover:bg-[#713B4B] border border-[#F7EEE5] text-amber-200 font-semibold transition">
+            複製尺寸修正指令
+          </button>
+        </div>
+
+        <!-- Drag & Drop Zone + Interactive Grid Preview -->
+        <div id="dropZone" class="flex-1 min-h-[240px] rounded-2xl border-2 border-dashed border-[#713B4B] hover:border-[#A65F70] bg-[#F7EEE5]/60 transition flex flex-col items-center justify-center p-4 text-center cursor-pointer relative overflow-hidden">
+          <!-- Default Upload Prompt -->
+          <div id="uploadPromptUI" class="flex flex-col items-center justify-center py-6">
+            <div class="w-14 h-14 rounded-2xl bg-[#713B4B] border border-[#A65F70] flex items-center justify-center text-orange-400 mb-4 shadow-lg shadow-[#713B4B]/20">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+              </svg>
+            </div>
+            <label for="fileInput" class="px-6 py-2.5 rounded-full bg-[#A65F70] text-slate-900 font-bold text-sm hover:bg-[#713B4B] transition cursor-pointer shadow-md border border-[#713B4B]">
+              選擇檔案
+            </label>
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+            <p class="text-xs text-slate-400 mt-3">或是將 8×5 表情貼大圖拖曳至此處</p>
+          </div>
+
+          <!-- Uploaded Image & Draggable Grid Lines Preview -->
+          <div id="uploadedPreviewUI" class="hidden w-full flex flex-col items-center gap-3">
+            <div class="w-full overflow-auto flex justify-center bg-[#713B4B] rounded-xl p-2 border border-[#DDAEAD]">
+              <div id="gridOverlayContainer" class="relative inline-block leading-none select-none" style="transform-origin: center top;">
+                <img id="uploadedPreviewImg" src="" alt="Uploaded Emoji Sheet" class="block max-w-full w-auto h-auto rounded pointer-events-none" />
+                <div id="gridLinesLayer" class="absolute inset-0"></div>
+              </div>
+            </div>
+
+            <!-- Controls for X/Y, Zoom & Start Cut -->
+            <div class="w-full bg-[#DDAEAD] p-3 rounded-xl border border-[#713B4B] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-slate-400">縮放尺寸：</span>
+                  <input type="range" id="zoomSlider" min="50" max="150" value="100" class="w-24 accent-[#A65F70]" />
+                  <span id="zoomValue" class="text-white font-mono w-9 text-right">100%</span>
+                </div>
+                <button type="button" onclick="resetGridLines()" class="px-2.5 py-1.5 rounded-lg bg-[#713B4B] hover:bg-[#A65F70] border border-[#713B4B] text-slate-300 transition">
+                  重置格線
+                </button>
+                <label for="fileInput" class="px-2.5 py-1.5 rounded-lg bg-[#713B4B] hover:bg-[#A65F70] border border-[#713B4B] text-sky-400 cursor-pointer transition">
+                  更換圖片
+                </label>
+              </div>
+              <button type="button" onclick="startCutting()" class="px-5 py-2 rounded-xl bg-[#A65F70] hover:bg-[#713B4B] text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-[#713B4B]/25">
+                開始切割 (40格)
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              提示：可直接拖曳 <span class="text-line font-semibold">7 條綠色垂直線 (X)</span> 與 <span class="text-sky-400 font-semibold">4 條藍色水平線 (Y)</span> 微調切割位置，調整完成後點擊「開始切割 (40格)」。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Steps Guide Card (Right) -->
+      <div class="lg:col-span-5 self-start bg-[#DDAEAD] rounded-2xl border border-[#713B4B] p-6 space-y-5">
+        <h2 class="text-lg font-bold text-white border-b border-[#713B4B] pb-3">
+          【LINE 表情貼自動化助手 步驟說明】
+        </h2>
+
+        <div class="space-y-5 text-sm">
+          <div>
+            <h3 class="text-orange-400 font-bold text-base mb-1">Step 1：先把你的貼圖「生」出來！</h3>
+            <p class="text-slate-300 leading-relaxed">
+              直接使用下方設計的
+              <a href="#promptMaster" class="text-sky-400 hover:underline font-semibold">【AI 提示詞大師】</a>
+              ，挑選適合的 prompt 後生成圖片
+              <span class="text-orange-400 font-semibold">（Prompt 內橘色文字都是可以修改的）</span>。用 Gemini / ChatGPT 等 AI 工具就能生成超可愛表情貼素材！
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-orange-400 font-bold text-base mb-2">Step 2：用《LINE 表情貼自動化助手》一鍵搞定切圖＋去背！</h3>
+            <p class="text-slate-300 mb-2">下載前記得先做三件小事：</p>
+            <div class="space-y-2.5">
+              <div class="bg-[#713B4B] rounded-xl border border-[#A65F70] p-3">
+                <p class="font-semibold text-white">(1) 網格對位技巧</p>
+                <p class="text-xs text-slate-400 mt-0.5">如果 AI 生成的圖稍微歪斜，請拖曳預覽圖上的綠色/藍色格線或調整縮放。</p>
+              </div>
+              <div class="bg-[#713B4B] rounded-xl border border-[#A65F70] p-3">
+                <p class="font-semibold text-white">(2) 選擇 tab 封面圖</p>
+                <p class="text-xs text-slate-400 mt-0.5">挑一張最能代表你角色靈魂的封面圖，按一下該圖下方的「Tab」按鈕就設定完成，下載時會自動包含這張 96×74 px 圖。</p>
+              </div>
+              <div class="bg-[#713B4B] rounded-xl border border-[#A65F70] p-3">
+                <p class="font-semibold text-white">(3) 設定檔名起始編號與自動置中</p>
+                <p class="text-xs text-slate-400 mt-0.5">如果你正在生產第二組表情貼，可以修改起始編號（例如改成 <span class="text-orange-400 font-bold">41</span>），並點擊「全部自動置中」統一比例安全放大。</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-orange-400 font-bold text-base mb-1">Step 3：到 LINE Creators Market 一鍵上傳！</h3>
+            <p class="text-slate-300">
+              打開
+              <a href="https://creator.line.me/zh-hant/" target="_blank" rel="noopener" class="text-sky-400 underline hover:text-sky-300 font-medium">Line Creators Market</a>
+              ，將下載的整包壓縮檔直接上傳即可～
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-[#713B4B]/85 rounded-xl border border-[#713B4B] p-3.5 text-xs text-slate-400 leading-relaxed">
+          <span class="text-slate-300 font-semibold">提醒：</span>完成分割去背後的表情貼，也可以放在其他社群工具內使用，例如：IG、Messenger、WhatsApp、Telegram、Discord 等等。
+        </div>
+      </div>
+    </section>
+
+    <!-- Processed Grid Preview Section -->
+    <section id="workspaceSection" class="hidden bg-[#DDAEAD] rounded-2xl border border-[#713B4B] p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#713B4B] pb-4">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <span class="text-orange-400">●</span> 8×5 切圖與去背預覽工作區 <span class="text-sm font-normal text-sky-400">(單格輸出 180 × 180 px，共 40 張)</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1" id="imageMetaText">已載入圖片（單格輸出 180 × 180 px）</p>
+        </div>
+
+        <!-- Chroma Key & Export Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-2 bg-[#713B4B] px-3 py-2 rounded-xl border border-[#A65F70] text-xs">
+            <input type="checkbox" id="enableChromaKey" checked class="accent-[#A65F70] w-4 h-4 rounded" />
+            <span class="text-slate-200 font-medium">啟用 #00FF00 綠幕去背</span>
+          </label>
+          <div class="flex items-center gap-2 bg-[#713B4B] px-3 py-2 rounded-xl border border-[#A65F70] text-xs">
+            <span class="text-slate-400">容錯值：</span>
+            <input type="range" id="toleranceSlider" min="20" max="150" value="85" class="w-24 accent-[#A65F70]" />
+            <span id="toleranceValue" class="text-white font-mono w-7 text-right">85</span>
+          </div>
+          <div class="flex items-center gap-2 bg-[#713B4B] px-3 py-2 rounded-xl border border-[#A65F70] text-xs">
+            <span class="text-slate-400">邊緣柔化：</span>
+            <input type="range" id="smoothnessSlider" min="0" max="50" value="15" class="w-24 accent-[#A65F70]" />
+            <span id="smoothnessValue" class="text-white font-mono w-7 text-right">15</span>
+          </div>
+          <label class="flex items-center gap-2 bg-[#713B4B] px-3 py-2 rounded-xl border border-[#A65F70] text-xs">
+            <input type="checkbox" id="enableDespill" checked class="accent-[#A65F70] w-4 h-4 rounded" />
+            <span class="text-slate-200 font-medium">溢色去除</span>
+          </label>
+          <div class="flex items-center gap-2 bg-[#713B4B] px-3 py-2 rounded-xl border border-[#A65F70] text-xs">
+            <span class="text-slate-400">起始編號：</span>
+            <input type="number" id="startIndexInput" min="1" max="960" value="1" class="w-14 bg-[#DDAEAD] border border-[#713B4B] rounded px-2 py-0.5 text-orange-400 font-mono font-bold text-center" />
+          </div>
+          <div class="flex items-center gap-1.5 bg-[#713B4B] px-3 py-2 rounded-xl border border-[#A65F70] text-xs">
+            <span class="text-slate-400">目前封面 (tab.png)：</span>
+            <span id="activeTabBadge" class="text-orange-400 font-mono font-bold">#01</span>
+          </div>
+          <button onclick="reprocessEmojis()" class="px-4 py-2 rounded-xl bg-[#A65F70] hover:bg-[#713B4B] text-white text-xs font-bold transition shadow-lg shadow-[#713B4B]/20">
+            重新套用去背
+          </button>
+          <button id="autoCenterBtn" onclick="autoCenterAllEmojis()" class="px-4 py-2 rounded-xl bg-[#A65F70] hover:bg-[#713B4B] text-white text-xs font-bold transition shadow-lg shadow-[#713B4B]/20">
+            全部自動置中
+          </button>
+          <button onclick="downloadAllZip()" class="px-4 py-2 rounded-xl bg-[#A65F70] hover:bg-[#713B4B] text-white text-xs font-bold transition shadow-lg shadow-[#713B4B]/20">
+            下載完整 ZIP (40+1張)
+          </button>
+          <button onclick="resetToUploadWorkspace()" class="px-4 py-2 rounded-xl bg-[#713B4B] hover:bg-[#A65F70] border border-[#713B4B] text-white text-xs font-bold transition">
+            重新上傳
+          </button>
+        </div>
+      </div>
+
+      <!-- 40 Emoji Cards Grid (8 columns on desktop) -->
+      <div id="emojisGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3"></div>
+    </section>
+
+    <!-- AI Prompt Master Section -->
+    <section id="promptMaster" class="bg-[#DDAEAD] rounded-2xl border border-[#713B4B] p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#713B4B] pb-4 mb-6">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-[#713B4B] text-orange-400 flex items-center justify-center border border-[#A65F70]">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <span>AI 提示詞大師 (8×5 版)</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-400/30">40 張表情貼</span>
+          </h2>
+        </div>
+        <span class="text-xs text-slate-400">點選標籤即可即時更新下方 Prompt，橘色欄位支援自由編輯</span>
+      </div>
+
+      <!-- 第一區：基礎設定區卡片 -->
+      <div class="bg-[#713B4B] rounded-2xl border border-[#A65F70] p-5 sm:p-6 shadow-inner">
+        <!-- 1. 內容模式選擇 -->
+        <div class="space-y-2.5 pb-4">
+          <h3 class="text-sm font-bold text-white">1. 內容模式選擇：</h3>
+          <div id="modeButtons" class="flex flex-wrap gap-2.5"></div>
+        </div>
+
+        <div style="border-top: 1px solid rgba(247,238,229,0.25);"></div>
+
+        <!-- 2. 設定角色來源 -->
+        <div id="sourceSection" class="space-y-2.5 py-4 transition-opacity duration-200">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">2. 設定角色來源：</h3>
+            <span id="sourceDisabledHint" class="hidden text-xs text-slate-500">（「純文字大字」模式無需設定角色）</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div id="sourceButtons" class="flex flex-wrap gap-2.5"></div>
+            <input id="customCharacterInput" type="text" placeholder="請輸入自訂角色描述（例：戴眼鏡的圓滾滾橘貓、綁雙馬尾的可愛女孩）" class="hidden flex-1 min-w-[260px] bg-[#F7EEE5] border border-[#DDAEAD] rounded-xl px-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#A65F70]" />
+          </div>
+        </div>
+
+        <div style="border-top: 1px solid rgba(247,238,229,0.25);"></div>
+
+        <!-- 3. 選擇主題內容 -->
+        <div class="space-y-2.5 py-4">
+          <h3 class="text-sm font-bold text-white">3. 選擇主題內容：</h3>
+          <div id="themeButtons" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div style="border-top: 1px solid rgba(247,238,229,0.25);"></div>
+
+        <!-- 4. 配色風格（標題白色字，選項選中為粉紅底白字有白框） -->
+        <div class="space-y-2.5 py-4">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-bold text-white">4. 配色風格：</h3>
+            <span class="text-[11px] text-slate-400">（自動強化色彩層次並鎖定防綠幕溢色規範）</span>
+          </div>
+          <div id="paletteButtons" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div style="border-top: 1px solid rgba(247,238,229,0.25);"></div>
+
+        <!-- 5. 選擇畫風 -->
+        <div class="space-y-2.5 pt-4">
+          <h3 class="text-sm font-bold text-white">5. 選擇畫風：</h3>
+          <div id="styleButtons" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- 第二區：細節微調區雙欄（加高至 8 行完整顯示，無底部截斷） -->
+      <div class="mt-[22px] grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="flex flex-col">
+          <label for="phrasesInput" class="block text-sm font-bold text-orange-400 mb-2">
+            貼圖文字內容 <span id="phraseCountBadge" class="text-xs font-normal text-slate-300">(已填 40 / 40 句)</span>
+            <span class="text-xs font-normal text-slate-400 ml-1">以頓號或逗號分隔，建議 1～3 字簡短有力，可修改</span>
+          </label>
+          <textarea
+            id="phrasesInput"
+            rows="8"
+            placeholder="請輸入 40 句自訂表情貼短語，以頓號或逗號分隔..."
+            class="editable-orange-box w-full h-56 bg-[#713B4B] rounded-xl px-3.5 py-3 text-xs sm:text-sm text-slate-200 placeholder-slate-500 resize-y"
+          ></textarea>
+        </div>
+        <div class="flex flex-col">
+          <label for="expressionsInput" class="block text-sm font-bold text-orange-400 mb-2">
+            表情動作參考 <span class="text-xs font-normal text-slate-400">(8 行結構對照 40 格排序，可修改)</span>
+          </label>
+          <textarea
+            id="expressionsInput"
+            rows="8"
+            class="editable-orange-box w-full h-56 bg-[#713B4B] rounded-xl px-3.5 py-3 text-xs sm:text-sm text-slate-200 placeholder-slate-500 resize-y"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="my-6 border-t border-[#713B4B]"></div>
+
+      <!-- 第三區：最終產出區 -->
+      <div class="space-y-4">
+        <div class="space-y-2">
+          <div class="text-orange-400 font-bold text-sm sm:text-base">✅ 40 格表情貼集｜Prompt 建議 (8×5)</div>
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Prompt 即時預覽（繁體中文 + 英文強化關鍵詞）</span>
+            <span class="text-orange-400">橘色標記為動態可變欄位</span>
+          </div>
+          <div id="promptPreview" class="bg-[#713B4B] border border-[#A65F70] rounded-xl p-5 max-h-[380px] overflow-y-auto text-xs sm:text-sm leading-relaxed font-mono whitespace-pre-wrap text-slate-300"></div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2">
+          <a href="https://gemini.google.com/" target="_blank" rel="noopener" class="px-6 py-3 rounded-xl bg-[#DDAEAD] hover:bg-[#713B4B] border border-[#713B4B] text-white font-bold text-sm text-center transition shadow-lg shadow-[#713B4B]/20">
+            前往 Gemini
+          </a>
+          <button id="copyPromptBtn" onclick="copyFullPrompt()" class="px-6 py-3 rounded-xl bg-[#A65F70] hover:bg-[#713B4B] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-[#713B4B]/25">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+            <span>複製 8×5 表情貼 Prompt</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Secondary Fix Prompts & UX Recommendations -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Anti-Error Quick Fixes -->
+      <div class="bg-[#DDAEAD] rounded-2xl border border-[#713B4B] p-6 space-y-4">
+        <h3 class="text-lg font-bold text-white">尺寸與去背防呆（修正指令）</h3>
+        <div class="space-y-3 text-xs sm:text-sm">
+          <div class="bg-[#713B4B] p-3.5 rounded-xl border border-[#A65F70] flex flex-col gap-2">
+            <p class="font-semibold text-amber-300">狀況 1：比例或網格不對（不是 8 欄 × 5 列）</p>
+            <p class="text-slate-400">要求 Gemini 強制調整為 2624 × 1632 px（8 欄 × 5 列共 40 格），放大主體填滿單格 75%～85%。</p>
+            <button onclick="copyFixPrompt('ratio')" class="self-start px-3 py-1.5 rounded-lg bg-[#A65F70] hover:bg-[#DDAEAD] border border-[#DDAEAD] text-white text-xs font-medium transition">複製修正指令</button>
+          </div>
+          <div class="bg-[#713B4B] p-3.5 rounded-xl border border-[#A65F70] flex flex-col gap-2">
+            <p class="font-semibold text-amber-300">狀況 2：出現格線或陰影</p>
+            <p class="text-slate-400">移除所有黑/白格線與陰影，替換為完全均勻的純亮綠色 (#00FF00)。</p>
+            <button onclick="copyFixPrompt('grid')" class="self-start px-3 py-1.5 rounded-lg bg-[#A65F70] hover:bg-[#DDAEAD] border border-[#DDAEAD] text-white text-xs font-medium transition">複製修正指令</button>
+          </div>
+          <div class="bg-[#713B4B] p-3.5 rounded-xl border border-[#A65F70] flex flex-col gap-2">
+            <p class="font-semibold text-amber-300">狀況 3：去背邊緣殘留綠邊（綠溢色）</p>
+            <p class="text-slate-400">加厚純白色圓滑外框（die-cut border），建立乾淨隔離帶並清除綠色反光。</p>
+            <button onclick="copyFixPrompt('spill')" class="self-start px-3 py-1.5 rounded-lg bg-[#A65F70] hover:bg-[#DDAEAD] border border-[#DDAEAD] text-white text-xs font-medium transition">複製修正指令</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Designer UI/UX Notes -->
+      <div class="bg-[#DDAEAD] rounded-2xl border border-[#713B4B] p-6 space-y-4">
+        <h3 class="text-lg font-bold text-white">設計師視角：3 點高 ROI 介面優化</h3>
+        <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <div class="bg-[#713B4B] p-3.5 rounded-xl border border-[#A65F70]">
+            <p class="font-bold text-orange-400 mb-1">1. 橘色品牌識別與配色風格模組</p>
+            <p>全站主色改為琥珀橘與一般貼圖的綠色工廠做出直覺區隔，並新增「4. 配色風格」一鍵鎖定安全色譜與高對比縮圖讀性。</p>
+          </div>
+          <div class="bg-[#713B4B] p-3.5 rounded-xl border border-[#A65F70]">
+            <p class="font-bold text-orange-400 mb-1">2. 7×4 雙軸可拖曳精準對位</p>
+            <p>針對 40 格高密度網格提供 7 條垂直綠線與 4 條水平藍線微調，搭配即時句數統計（X / 40 句）避免缺格或重疊。</p>
+          </div>
+          <div class="bg-[#713B4B] p-3.5 rounded-xl border border-[#A65F70]">
+            <p class="font-bold text-orange-400 mb-1">3. 40 格統一安全比例與純 Tab 打包</p>
+            <p>「全部自動置中」以 40 格統一縮放倍率（上限 1.45×、安全邊距 10px）輸出 180×180 PNG，並自動附帶 96×74 px tab.png。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1600px] mx-auto px-4 mt-12 text-center text-xs text-slate-500 space-y-1">
+    <p>© 2027 安賽爾's日常筆記 | LINE Emoji Factory</p>
+    <p>版本更新日期：2027-01-01</p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. State & Complete Data Definitions (17 Themes × 40 Phrases + 5 Palettes + 8 Styles)
+    // =========================================================================
+    const MODES = ['主角 + 文字', '只要主角', '純文字大字'];
+    const SOURCES = ['參考上傳圖', '自訂角色'];
+
+    const PALETTES = {
+      '鮮豔亮麗 (LINE標準)': {
+        desc: '高飽和度、色彩鮮明、對比度高，典型 LINE 表情貼活力配色（暖橘、亮黃、珊瑚紅、天空藍與薰衣草紫），在聊天室小縮圖中極度醒目。',
+        en: 'Vibrant high-saturation LINE emoji palette with punchy contrast (coral red, warm yellow, tangerine orange, sky blue, lavender purple); strictly NO green, cyan, lime, or teal.'
+      },
+      '柔和溫暖 (莫蘭迪)': {
+        desc: '低飽和莫蘭迪奶油暖色調（乾燥玫瑰粉、燕麥奶茶、奶油蜜桃、霧霾藍與丁香紫），溫柔耐看、質感細膩。',
+        en: 'Soft warm Morandi pastel palette (dusty rose pink, oat milk tea, cream peach, muted dusty blue, lilac); strictly NO green, cyan, lime, or teal.'
+      },
+      '清爽冷色': {
+        desc: '通透乾淨的日系清爽色調（晴空藍、冰川藍、長春花紫、雲朵白與暖杏色點綴），嚴格避開任何綠/青/藍綠色系以防綠幕溢色。',
+        en: 'Crisp cool airy palette (clear sky blue, periwinkle, soft indigo, cloud white, warm apricot accent); strictly NO green, cyan, aqua, lime, or teal.'
+      },
+      '復古昭和': {
+        desc: '懷舊昭和喫茶店暖色系（焦糖布丁黃、復古磚紅、可可深棕、奶油白與琥珀橘），帶有溫暖膠片氛圍。',
+        en: 'Retro Showa cafe warm palette (caramel pudding yellow, vintage brick red, warm cocoa brown, cream white, amber orange); strictly NO green, cyan, lime, or teal.'
+      },
+      '夢幻粉嫩': {
+        desc: '少女心馬卡龍夢幻粉嫩色系（櫻花粉、蜜桃橘、香芋紫、檸檬奶油黃與珍珠白），甜美可愛、柔和發光感。',
+        en: 'Dreamy macaron pastel palette (cherry blossom pink, peach orange, taro purple, lemon cream yellow, pearl white); strictly NO green, cyan, lime, or teal.'
+      }
+    };
+
+    const THEMES = {
+      '日常用語': {
+        phrases: '早安、晚安、謝謝、不客氣、抱歉、好的、收到、拜託、辛苦了、OK、等等、沒事、Bye、Yes、No、Hi、Thx、加油、恭喜、讚啦、哈哈、嘻嘻、嗚嗚、唉唷、哼、咦、喔喔、嗯嗯、嘿嘿、哇賽、快來、走囉、乖乖、超棒、頭暈、好累、好忙、好閒、想睡、愛你',
+        actions: 'Row 1: 1.揮手早安、2.蓋被晚安、3.鞠躬謝謝、4.微笑擺手、5.雙手合十抱歉\nRow 2: 6.點頭比OK、7.敬禮收到、8.眨眼拜託、9.遞毛巾辛苦了、10.比大OK手勢\nRow 3: 11.伸手喊等等、12.拍胸脯沒事、13.轉身揮手Bye、14.握拳Yes、15.雙手叉叉No\nRow 4: 16.探頭喊Hi、17.比愛心Thx、18.舉雙手加油、19.撒花恭喜、20.雙手比讚\nRow 5: 21.捧腹大笑、22.偷笑嘻嘻、23.大哭噴淚、24.扶額唉唷、25.鼓腮生氣哼\nRow 6: 26.歪頭疑惑咦、27.張嘴驚訝喔、28.頻頻點頭嗯、29.賊笑嘿嘿、30.星星眼哇賽\nRow 7: 31.招手快來、32.小跑步走囉、33.摸頭乖乖、34.比大拇指超棒、35.轉圈頭暈\nRow 8: 36.趴地好累、37.滿頭大汗好忙、38.喝茶好閒、39.打哈欠想睡、40.抱大愛心愛你'
+      },
+      '打招呼': {
+        phrases: '哈囉、早安呀、午安、晚安、嗨起來、好久不見、在嗎、歡迎、剛醒、睡了沒、出門囉、到家了、先走了、掰掰、晚點聊、回見、幸會、今天好嗎、最近如何、想你了、安安、早呀、來囉、出現、閃現、路過、報到、打卡、集合、開聊、敲門、探頭、揮揮手、鞠躬、抱抱、擊掌、點頭、微笑、眨眼、比心',
+        actions: 'Row 1: 1.熱情揮手、2.伸懶腰早安、3.端午餐午安、4.戴睡帽晚安、5.舉螢光棒嗨\nRow 2: 6.驚喜張開雙臂、7.敲螢幕問在嗎、8.張開雙手歡迎、9.揉眼睛剛醒、10.拿枕頭問睡了沒\nRow 3: 11.背包包出門、12.開門到家了、13.揮手先走了、14.跳起來掰掰、15.比電話手勢\nRow 4: 16.微笑點頭回見、17.紳士鞠躬幸會、18.歪頭問好嗎、19.托腮問最近如何、20.抱愛心想你了\nRow 5: 21.比YA安安、22.喝咖啡早呀、23.小跑步來囉、24.閃亮登場出現、25.煙霧特效閃現\nRow 6: 26.吹口哨路過、27.舉手報到、28.拿打卡鐘打卡、29.吹哨子集合、30.拿麥克風開聊\nRow 7: 31.敲門咚咚、32.從邊緣探頭、33.雙手揮揮、34.90度大鞠躬、35.張開雙臂抱抱\nRow 8: 36.跳躍擊掌、37.乖巧點頭、38.燦爛微笑、39.俏皮眨眼、40.手指比愛心'
+      },
+      '上班日常': {
+        phrases: '收到、了解、辛苦了、馬上處理、開會中、加班中、已讀、確認中、感謝支援、準時下班、請假中、摸魚一下、腦袋當機、心累、加油撐住、週一症候群、週末快樂、領薪水囉、老闆好、沒問題、馬上改、傳給你、等回覆、討論一下、筆記中、衝業績、喝咖啡、續命水、救命啊、崩潰中、靈魂出竅、放空、想下班、倒數中、自由啦、請核准、已送出、歸檔、結案、完美',
+        actions: 'Row 1: 1.敬禮收到、2.推眼鏡了解、3.遞咖啡辛苦了、4.瘋狂敲鍵盤、5.舉牌開會中\nRow 2: 6.黑眼圈加班、7.盯螢幕已讀、8.拿放大鏡確認、9.合掌感謝支援、10.光速衝出門\nRow 3: 11.戴墨鏡請假、12.偷喝珍奶摸魚、13.頭頂冒煙當機、14.趴桌心累、15.綁頭帶撐住\nRow 4: 16.石化週一症候群、17.撒花週末快樂、18.抱鈔票領薪水、19.畢恭畢敬老闆好、20.比OK沒問題\nRow 5: 21.拿橡皮擦馬上改、22.發射紙飛機、23.托腮等回覆、24.指白板討論、25.拿筆筆記中\nRow 6: 26.握拳衝業績、27.端馬克杯喝咖啡、28.抱特大杯續命水、29.舉白旗救命、30.抱頭崩潰\nRow 7: 31.靈魂飄出頭頂、32.雙眼無神放空、33.看手錶想下班、34.舉牌倒數中、35.張開雙臂自由啦\nRow 8: 36.遞文件請核准、37.按發送鍵已送出、38.抱資料夾歸檔、39.蓋印章結案、40.比大讚完美'
+      },
+      '常見回應': {
+        phrases: '好喔、OK、沒事、真的嗎、笑死、傻眼、太扯了、確實、同意、+1、讚啦、可以、不行、再看看、隨便、看你、沒錯、了解、等等我、好酷、是喔、蛤、不會吧、天啊、厲害、佩服、有道理、突破盲點、我也是、算了、隨緣、穩了、涼了、完蛋、救命、笑哭、比讚、鼓掌、點頭、搖頭',
+        actions: 'Row 1: 1.微笑點頭好喔、2.比OK手勢、3.揮手沒事、4.睜大眼真的嗎、5.拍桌笑死\nRow 2: 6.豆豆眼傻眼、7.下巴掉下來太扯、8.推眼鏡確實、9.舉手同意、10.舉牌+1\nRow 3: 11.雙手比讚啦、12.比圈圈可以、13.雙手打叉不行、14.托腮再看看、15.攤手隨便\nRow 4: 16.指著對方看你、17.指太陽穴沒錯、18.比手勢了解、19.伸手喊等等我、20.戴墨鏡好酷\nRow 5: 21.歪頭是喔、22.張嘴蛤一聲、23.抱頭不會吧、24.驚呼天啊、25.比大拇指厲害\nRow 6: 26.抱拳佩服、27.點頭有道理、28.燈泡亮起突破盲點、29.舉手我也是、30.揮手算了\nRow 7: 31.佛系合掌隨緣、32.比勝利穩了、33.吹冷風涼了、34.發抖完蛋、35.舉牌救命\nRow 8: 36.邊笑邊哭、37.單手比讚、38.熱烈鼓掌、39.頻頻點頭、40.快速搖頭'
+      },
+      '導遊帶團': {
+        phrases: '集合囉、準時出發、上車囉、注意安全、拍照時間、自由活動、這裡好美、往前走、跟緊我、吃飯時間、上廁所、買伴手禮、集合點見、辛苦大家、謝謝配合、天氣真好、行李拿好、出發囉、歡迎光臨、下次再見、點名囉、看這裡、笑一個、小心台階、帶傘喔、多喝水、護照拿好、準備登機、抵達囉、開吃啦、超好吃、買起來、退稅中、上遊覽車、休息站、出發下一站、開心旅遊、平安回家、感謝大家、讚啦',
+        actions: 'Row 1: 1.舉導遊旗集合、2.看手錶準時出發、3.指車門上車囉、4.舉安全牌注意安全、5.拿相機拍照時間\nRow 2: 6.張開雙手自由活動、7.星星眼這裡好美、8.揮旗往前走、9.招手跟緊我、10.拿刀叉吃飯時間\nRow 3: 11.指方向上廁所、12.提滿購物袋買伴手禮、13.指地圖集合點見、14.鞠躬辛苦大家、15.合掌謝謝配合\nRow 4: 16.戴太陽眼鏡天氣真好、17.推行李箱行李拿好、18.跨大步出發囉、19.揮手歡迎光臨、20.揮手道別下次再見\nRow 5: 21.拿點名板點名囉、22.指鏡頭看這裡、23.比YA笑一個、24.指地上小心台階、25.撐小傘帶傘喔\nRow 6: 26.拿水壺多喝水、27.拿護照護照拿好、28.推行李準備登機、29.歡呼抵達囉、30.端美食開吃啦\nRow 7: 31.豎大拇指超好吃、32.舉牌買起來、33.拿收據退稅中、34.揮旗上遊覽車、35.喝咖啡休息站\nRow 8: 36.指前方出發下一站、37.跳躍開心旅遊、38.比愛心平安回家、39.深深鞠躬感謝大家、40.雙手比讚啦'
+      },
+      '團購專用': {
+        phrases: '開團囉、+1、收單、已匯款、已填單、限時優惠、搶購中、最後機會、缺貨中、到貨囉、超好用、大推、買起來、快點喊、免運費、出貨了、感謝支持、回購、已私訊、數量有限、+2、+3、包色、已登記、對帳中、補貨到、秒殺、甜甜價、團購價、最後五組、登記截止、寄出囉、請收件、開箱啦、好評不斷、許願成功、加開一團、已轉帳、麻煩確認、謝謝團主',
+        actions: 'Row 1: 1.敲鑼開團囉、2.舉牌+1、3.蓋章收單、4.拿存摺已匯款、5.寫表單已填單\nRow 2: 6.舉特價牌限時優惠、7.奔跑搶購中、8.舉牌最後機會、9.哭哭缺貨中、10.抱紙箱到貨囉\nRow 3: 11.星星眼超好用、12.雙手大推、13.揮手買起來、14.拿大聲公快點喊、15.舉牌免運費\nRow 4: 16.推推車出貨了、17.鞠躬感謝支持、18.舉牌回購、19.滑手機已私訊、20.舉牌數量有限\nRow 5: 21.舉牌+2、22.舉牌+3、23.抱一堆商品包色、24.打勾已登記、25.拿計算機對帳中\nRow 6: 26.搬箱子補貨到、27.閃電特效秒殺、28.比愛心甜甜價、29.舉牌團購價、30.比五手勢最後五組\nRow 7: 31.舉紅牌登記截止、32.騎車寄出囉、33.按門鈴請收件、34.打開箱子開箱啦、35.比讚好評不斷\nRow 8: 36.雙手合十許願成功、37.歡呼加開一團、38.按手機已轉帳、39.微笑麻煩確認、40.比愛心謝謝團主'
+      },
+      '超商社群': {
+        phrases: '有貨嗎、幫留一個、寄出了、已取貨、集點中、買一送一、咖啡時間、宵夜時間、微波一下、特價中、限量版、超划算、排隊中、刷載具、要袋子嗎、謝謝光臨、馬上來、今日限定、完售、補貨中、店長推薦、新上市、友善食光、珍食打折、冰拿鐵、熱美式、霜淇淋、茶葉蛋、關東煮、飯糰、便當、寄杯、兌換券、點數加倍、周末五六日、會員專屬、已留貨、請取貨、超好吃、回購率高',
+        actions: 'Row 1: 1.探頭問有貨嗎、2.舉手幫留一個、3.抱包裹寄出了、4.抱紙箱已取貨、5.貼貼紙集點中\nRow 2: 6.舉牌買一送一、7.端咖啡咖啡時間、8.拿泡麵宵夜時間、9.按微波爐微波一下、10.指價格牌特價中\nRow 3: 11.捧發光商品限量版、12.比讚超划算、13.乖乖排隊中、14.亮手機條碼刷載具、15.拿購物袋要袋子嗎\nRow 4: 16.鞠躬謝謝光臨、17.小跑步馬上來、18.舉牌今日限定、19.舉牌完售、20.推推車補貨中\nRow 5: 21.比大拇指店長推薦、22.亮閃閃新上市、23.貼折價貼紙友善食光、24.歡呼珍食打折、25.拿冰咖啡冰拿鐵\nRow 6: 26.捧熱咖啡熱美式、27.拿甜筒霜淇淋、28.拿茶葉蛋、29.端關東煮、30.拿三角飯糰\nRow 7: 31.端便當、32.拿咖啡券寄杯、33.亮手機兌換券、34.歡呼點數加倍、35.舉牌周末五六日\nRow 8: 36.戴皇冠會員專屬、37.貼便條紙已留貨、38.招手請取貨、39.幸福臉超好吃、40.比愛心回購率高'
+      },
+      '情侶放閃': {
+        phrases: '想你了、愛你喔、抱抱、親親、早安寶貝、晚安寶貝、最喜歡你、你是我的、別生氣嘛、對不起嘛、陪我玩、吃飯了嗎、快點回家、好想見你、牽手手、你是豬嗎、笨蛋、謝謝你、幸福、永遠在一起、么么噠、比心、撒嬌、蹭蹭、摸摸頭、背背、餵食、約會去、看電影、逛街、買給你、聽你的、乖乖、不許看別人、吃醋了、哄哄我、超級愛、一輩子、心動、甜蜜蜜',
+        actions: 'Row 1: 1.托腮想你了、2.雙手比大愛心愛你喔、3.張開雙臂抱抱、4.嘟嘴飛吻親親、5.揮手早安寶貝\nRow 2: 6.蓋被晚安寶貝、7.冒愛心最喜歡你、8.指著對方你是我的、9.拉衣角別生氣嘛、10.可憐眼神對不起嘛\nRow 3: 11.搖晃手臂陪我玩、12.拿碗筷吃飯了嗎、13.看時鐘快點回家、14.眼眶泛淚好想見你、15.伸出小手牽手手\nRow 4: 16.戳臉頰你是豬嗎、17.吐舌頭笨蛋、18.幸福微笑謝謝你、19.冒粉紅泡泡幸福、20.勾小指永遠在一起\nRow 5: 21.飛吻么么噠、22.手指比心、23.打滾撒嬌、24.貼臉蹭蹭、25.伸手摸摸頭\nRow 6: 26.張開手要背背、27.拿湯匙餵食、28.打扮帥氣約會去、29.抱爆米花看電影、30.提購物袋逛街\nRow 7: 31.遞禮物買給你、32.乖巧點頭聽你的、33.比大拇指乖乖、34.遮眼睛不許看別人、35.鼓臉頰吃醋了\nRow 8: 36.伸手求抱哄哄我、37.眼冒愛心超級愛、38.戴戒指一輩子、39.捧胸口心動、40.吃糖果甜蜜蜜'
+      },
+      '萌寵生活': {
+        phrases: '罐罐時間、散步囉、餓了啦、摸摸我、陪我玩、好想睡、氣噗噗、裝無辜、翻肚肚、咬你喔、乖乖、好可愛、喵喵、汪汪、討拍拍、偷看你、拆家囉、無辜眼神、抱緊處理、發呆中、搖尾巴、呼嚕嚕、伸懶腰、打哈欠、舔毛毛、抓抓、追尾巴、藏零食、叼玩具、出門玩、回家啦、洗澡澡、吹毛毛、剪指甲、不想動、趴趴、坐好、握手、轉圈、最愛主人',
+        actions: 'Row 1: 1.敲空碗罐罐時間、2.叼牽繩散步囉、3.流口水餓了啦、4.蹭手心摸摸我、5.叼球球陪我玩\nRow 2: 6.瞇眼好想睡、7.炸毛氣噗噗、8.水汪汪大眼裝無辜、9.四腳朝天翻肚肚、10.張嘴咬你喔\nRow 3: 11.端正坐好乖乖、12.歪頭賣萌好可愛、13.舉貓爪喵喵、14.搖尾巴汪汪、15.伸頭討拍拍\nRow 4: 16.躲牆角偷看你、17.咬抱枕拆家囉、18.耳朵下垂無辜眼神、19.張開爪子抱緊處理、20.吐舌頭發呆中\nRow 5: 21.開心搖尾巴、22.閉眼享受呼嚕嚕、23.前腳伸長伸懶腰、24.張大嘴打哈欠、25.舔爪子舔毛毛\nRow 6: 26.抓貓抓板抓抓、27.轉圈追尾巴、28.抱小魚乾藏零食、29.咬玩偶叼玩具、30.興奮跳躍出門玩\nRow 7: 31.衝到門口回家啦、32.滿頭泡泡洗澡澡、33.毛炸開吹毛毛、34.驚恐縮腳剪指甲、35.融化攤平不想動\nRow 8: 36.下巴貼地趴趴、37.挺胸坐好、38.伸出一隻爪握手、39.原地轉圈、40.撲進懷裡最愛主人'
+      },
+      '家人互動篇': {
+        phrases: '吃飽沒、快回家、多穿點、注意安全、辛苦了、早點睡、別玩手機、媽媽說、爸爸說、零用錢、買菜去、煮飯了、真乖、愛你們、週末見、幫我拿、記得吃藥、天氣冷了、路上小心、晚安、到家報平安、別熬夜、多吃蔬菜、少喝飲料、帶外套、下雨帶傘、在忙嗎、有空打給我、想你們、煮好飯了、快來吃、真棒、加油喔、別太累、保重身體、收包裹、繳費了嗎、倒垃圾、掃地囉、家庭聚餐',
+        actions: 'Row 1: 1.端碗問吃飽沒、2.招手快回家、3.拿毛衣多穿點、4.叮嚀注意安全、5.拍拍肩辛苦了\nRow 2: 6.指時鐘早點睡、7.沒收手機別玩手機、8.叉腰媽媽說、9.推眼鏡爸爸說、10.伸手要零用錢\nRow 3: 11.提菜籃買菜去、12.拿鍋鏟煮飯了、13.摸頭真乖、14.比大愛心愛你們、15.揮手週末見\nRow 4: 16.指東西幫我拿、17.拿水杯記得吃藥、18.圍圍巾天氣冷了、19.揮手路上小心、20.蓋被子晚安\nRow 5: 21.拿手機到家報平安、22.關燈別熬夜、23.夾青菜多吃蔬菜、24.搖手少喝飲料、25.遞外套帶外套\nRow 6: 26.遞雨傘下雨帶傘、27.探頭在忙嗎、28.比電話手勢有空打給我、29.抱愛心想你們、30.端熱湯煮好飯了\nRow 7: 31.招手快來吃、32.比大讚真棒、33.握拳加油喔、34.遞茶水別太累、35.比愛心保重身體\nRow 8: 36.抱快遞箱收包裹、37.拿帳單繳費了嗎、38.提垃圾袋倒垃圾、39.拿掃把掃地囉、40.舉杯歡呼家庭聚餐'
+      },
+      '股票菜籃族': {
+        phrases: '漲停啦、跌停了、韭菜是我、歐印、抄底、停損、套牢中、發財了、賺爛了、綠油油、紅通通、看盤中、別賣飛、加碼、睡公園、財富自由、小賺一筆、驚險、準備起飛、等等再買、All in、融資、當沖、解套了、噴出、跳水、震盪、洗盤、主力來了、跟著買、好刺激、心臟病、賺便當錢、加菜囉、住套房、哭暈、笑開花、穩住、起飛囉、大獲全勝',
+        actions: 'Row 1: 1.放煙火漲停啦、2.被雷劈跌停了、3.頭長韭菜韭菜是我、4.推全部籌碼歐印、5.拿鏟子抄底\nRow 2: 6.忍痛切斷停損、7.被繩子綁住套牢中、8.抱金元寶發財了、9.躺鈔票堆賺爛了、10.臉色發綠綠油油\nRow 3: 11.滿臉通紅紅通通、12.緊盯螢幕看盤中、13.拉住火箭別賣飛、14.丟籌碼加碼、15.抱紙箱睡公園\nRow 4: 16.戴墨鏡財富自由、17.數鈔票小賺一筆、18.擦冷汗驚險、19.坐火箭準備起飛、20.按住手等等再買\nRow 5: 21.霸氣推籌碼All in、22.舉牌融資、23.光速按鍵盤當沖、24.掙脫繩索解套了、25.火箭衝天噴出\nRow 6: 26.高台跳水、27.坐雲霄飛車震盪、28.洗衣機洗盤、29.戴皇冠主力來了、30.舉手跟著買\nRow 7: 31.尖叫好刺激、32.捧胸口心臟病、33.端雞腿便當賺便當錢、34.端大龍蝦加菜囉、35.關在窗戶裡住套房\nRow 8: 36.趴地哭暈、37.頭頂開花笑開花、38.深呼吸穩住、39.張開雙臂起飛囉、40.舉獎盃大獲全勝'
+      },
+      '節日祝福': {
+        phrases: '新年快樂、恭喜發財、生日快樂、中秋快樂、端午安康、聖誕快樂、情人節快樂、母親節快樂、父親節快樂、元宵快樂、萬聖節快樂、天天開心、平安健康、心想事成、好運旺旺、步步高升、大吉大利、萬事如意、青春永駐、幸福滿滿、紅包拿來、財源廣進、年年有餘、團圓快樂、吃月餅、吃粽子、聖誕老人、送禮物、浪漫快樂、愛媽媽、愛爸爸、吃湯圓、不給糖就搗蛋、福氣滿滿、身體健康、學業進步、事業順利、好運連連、吉星高照、歡樂無限',
+        actions: 'Row 1: 1.放鞭炮新年快樂、2.抱金元寶恭喜發財、3.捧生日蛋糕生日快樂、4.賞月吃柚中秋快樂、5.划龍舟端午安康\nRow 2: 6.戴聖誕帽聖誕快樂、7.捧玫瑰花情人節快樂、8.送康乃馨母親節快樂、9.送領帶父親節快樂、10.提燈籠元宵快樂\nRow 3: 11.戴南瓜帽萬聖節快樂、12.燦爛大笑天天開心、13.捧蘋果平安健康、14.對流星許願心想事成、15.抱鳳梨好運旺旺\nRow 4: 16.爬樓梯步步高升、17.捧大橘子大吉大利、18.拿如意萬事如意、19.閃亮亮青春永駐、20.被愛心包圍幸福滿滿\nRow 5: 21.伸手紅包拿來、22.撒金幣財源廣進、23.抱大錦鯉年年有餘、24.圍圓桌團圓快樂、25.大口吃月餅\nRow 6: 26.吃肉粽、27.背禮物袋聖誕老人、28.遞禮物盒送禮物、29.冒愛心浪漫快樂、30.抱抱媽媽愛媽媽\nRow 7: 31.抱抱爸爸愛爸爸、32.端碗吃湯圓、33.拿南瓜桶不給糖就搗蛋、34.抱福字福氣滿滿、35.比肌肉身體健康\nRow 8: 36.戴學士帽學業進步、37.比大讚事業順利、38.轉幸運輪好運連連、39.頭頂星星吉星高照、40.撒彩帶歡樂無限'
+      },
+      '春夏秋冬': {
+        phrases: '春天來了、好熱喔、秋高氣爽、好冷喔、花開了、去海邊、落葉、下雪了、換季囉、注意保暖、避暑、賞花、吃冰囉、吹冷氣、喝熱茶、淋雨了、大太陽、微風徐徐、冬眠中、春天好眠、櫻花開、踏青去、流汗了、吃西瓜、颱風天、烤肉囉、賞楓葉、泡溫泉、穿羽絨衣、堆雪人、好涼爽、防曬喔、多補充水分、暖呼呼、冷颼颼、梅雨季、好天氣、看星星、野餐去、四季平安',
+        actions: 'Row 1: 1.蝴蝶飛舞春天來了、2.融化流汗好熱喔、3.張開雙臂秋高氣爽、4.發抖結冰好冷喔、5.頭頂開花花開了\nRow 2: 6.戴泳圈去海邊、7.接落葉、8.接雪花下雪了、9.整理衣服換季囉、10.圍圍巾注意保暖\nRow 3: 11.躲樹蔭避暑、12.拿相機賞花、13.吃刨冰吃冰囉、14.抱冷氣吹冷氣、15.捧熱茶喝熱茶\nRow 4: 16.變落湯雞淋雨了、17.戴墨鏡大太陽、18.閉眼享受微風徐徐、19.裹棉被冬眠中、20.打哈欠春天好眠\nRow 5: 21.淋櫻花雨櫻花開、22.背背包踏青去、23.擦汗流汗了、24.啃大西瓜吃西瓜、25.被風吹歪颱風天\nRow 6: 26.扇火烤肉囉、27.拿紅楓葉賞楓葉、28.頭頂毛巾泡溫泉、29.穿超厚穿羽絨衣、30.堆小雪人\nRow 7: 31.吹電風扇好涼爽、32.擦防曬防曬喔、33.喝大水壺多補充水分、34.抱暖暖包暖呼呼、35.縮成一團冷颼颼\nRow 8: 36.撐傘梅雨季、37.比YA好天氣、38.拿望遠鏡看星星、39.鋪野餐墊野餐去、40.合掌四季平安'
+      },
+      '時間與計畫': {
+        phrases: '現在嗎、晚點說、明天見、下週見、準時、遲到了、馬上到、計畫通、安排好了、沒空、有空、等一下、倒數中、超趕、慢慢來、來不及了、先記下來、改天約、確定嗎、出發、幾點了、早點到、塞車中、快到了、再五分鐘、準時集合、行程滿檔、放假啦、看行事曆、提醒我、別忘記、時間到、暫停一下、加速中、大功告成、完美計畫、就這樣定、隨時連絡、不見不散、期待見面',
+        actions: 'Row 1: 1.指手錶現在嗎、2.擺手晚點說、3.揮手明天見、4.指月曆下週見、5.比OK準時\nRow 2: 6.驚恐狂奔遲到了、7.飛奔馬上到、8.推眼鏡賊笑計畫通、9.打勾清單安排好了、10.雙手打叉沒空\nRow 3: 11.比YA有空、12.伸手等一下、13.拿計時器倒數中、14.滿頭大汗超趕、15.喝茶慢慢來\nRow 4: 16.抱頭尖叫來不及了、17.拿筆記本先記下來、18.揮手改天約、19.歪頭確定嗎、20.跨大步出發\nRow 5: 21.盯大時鐘幾點了、22.悠閒坐著早點到、23.握方向盤哭泣塞車中、24.探頭快到了、25.比五手勢再五分鐘\nRow 6: 26.舉旗準時集合、27.被行事曆淹沒行程滿檔、28.撒花放假啦、29.翻桌曆看行事曆、30.指腦袋提醒我\nRow 7: 31.打結綁手指別忘記、32.鬧鐘響時間到、33.比暫停手勢暫停一下、34.噴火加速中、35.比大讚大功告成\nRow 8: 36.比愛心完美計畫、37.蓋章就這樣定、38.拿手機隨時連絡、39.勾小指不見不散、40.星星眼期待見面'
+      },
+      '職場與金錢': {
+        phrases: '求加薪、發薪日、吃土中、省錢中、買單、AA制、請客、賺大錢、爆肝中、KPI、專案完成、報告好了、簽核中、好貴、超值、荷包失血、努力賺錢、下班自由、財運亨通、加油、存錢筒、剁手手、花光了、求贊助、老闆英明、業績長紅、升官發財、年終獎金、紅包滿滿、投資理財、精打細算、特價搶購、省下一筆、賺到了、荷包滿滿、數錢數到手軟、目標達成、衝刺中、辛苦有代價、財神到',
+        actions: 'Row 1: 1.舉牌求加薪、2.撒鈔票發薪日、3.拿湯匙挖土吃土中、4.抱豬公撲滿省錢中、5.霸氣刷卡買單\nRow 2: 6.拿計算機AA制、7.揮手請客、8.抱大金幣賺大錢、9.抱肝臟哭泣爆肝中、10.指長條圖KPI\nRow 3: 11.歡呼專案完成、12.雙手奉上報告好了、13.等蓋章簽核中、14.嚇到下巴掉好貴、15.比大讚超值\nRow 4: 16.錢包飛走荷包失血、17.揮汗搬磚努力賺錢、18.衝出辦公室下班自由、19.頭頂金元寶財運亨通、20.握拳加油\nRow 5: 21.投硬幣存錢筒、22.舉牌剁手手、23.倒空錢包花光了、24.伸手求贊助、25.鼓掌老闆英明\nRow 6: 26.箭頭向上業績長紅、27.戴官帽升官發財、28.抱大紅包年終獎金、29.紅包堆成山紅包滿滿、30.看走勢圖投資理財\nRow 7: 31.撥算盤精打細算、32.搶特價品特價搶購、33.比YA省下一筆、34.偷笑賺到了、35.錢包鼓鼓荷包滿滿\nRow 8: Row 8: 36.數鈔票數錢數到手軟、37.射中靶心目標達成、38.向前衝衝刺中、39.微笑點頭辛苦有代價、40.財神爺造型財神到'
+      },
+      '健康與狀態': {
+        phrases: '喝水囉、早點睡、累癱了、元氣滿滿、感冒了、好痛、伸懶腰、去運動、吃藥囉、頭暈、想吐、放鬆一下、深呼吸、精神很好、好餓、吃太飽、過敏中、眼皮好重、需要咖啡、滿血復活、量體溫、戴口罩、看醫生、多休息、泡熱水澡、按摩一下、肩頸痠痛、拉筋、跑步去、重訓中、瑜珈時間、健康飲食、早睡早起、補眠中、活力十足、心跳加速、流鼻水、喉嚨痛、頭好痛、好多了',
+        actions: 'Row 1: 1.舉大水杯喝水囉、2.打哈欠早點睡、3.融化在地上累癱了、4.閃閃發光元氣滿滿、5.包棉被流鼻涕感冒了\nRow 2: 6.抱膝蓋哭好痛、7.高舉雙手伸懶腰、8.穿運動服去運動、9.拿藥包吃藥囉、10.頭頂轉圈頭暈\nRow 3: 11.摀嘴想吐、12.躺沙發放鬆一下、13.閉眼深呼吸、14.比肌肉精神很好、15.摸肚子咕嚕叫好餓\nRow 4: 16.肚子圓滾滾吃太飽、17.狂打噴嚏過敏中、18.撐眼皮眼皮好重、19.殭屍走路需要咖啡、20.電力100%滿血復活\nRow 5: 21.含體溫計量體溫、22.戴好口罩戴口罩、23.拿掛號單看醫生、24.躺床多休息、25.泡澡桶泡熱水澡\nRow 6: 26.搥肩膀按摩一下、27.扶脖子肩頸痠痛、28.劈腿拉筋、29.慢跑跑步去、30.舉啞鈴重訓中\nRow 7: 31.盤腿打坐瑜珈時間、32.吃沙拉健康飲食、33.太陽升起早睡早起、34.抱枕頭補眠中、35.跳躍活力十足\nRow 8: 36.捧胸口心跳加速、37.抽衛生紙流鼻水、38.摸喉嚨喉嚨痛、39.按太陽穴頭好痛、40.微笑比讚好多了'
+      },
+      '自訂內容': {
+        phrases: '',
+        actions: 'Row 1: 1.微笑揮手、2.比大愛心、3.比OK手勢、4.雙手比讚、5.開懷大笑\nRow 2: 6.驚訝張嘴、7.害羞臉紅、8.鞠躬感謝、9.握拳加油、10.點頭同意\nRow 3: 11.搖頭拒絕、12.攤手無奈、13.托腮思考、14.打哈欠想睡、15.噴淚大哭\nRow 4: 16.鼓腮生氣、17.飛吻、18.探頭偷看、19.跳躍歡呼、20.趴地累癱\nRow 5: 21.喝咖啡、22.吃美食、23.比YA勝利、24.敬禮收到、25.眨眼俏皮\nRow 6: 26.星星眼崇拜、27.冒冷汗緊張、28.頭暈轉圈、29.抱頭崩潰、30.放空發呆\nRow 7: 31.伸手喊等等、32.小跑步出發、33.撒花慶祝、34.鼓掌拍手、35.合掌拜託\nRow 8: 36.戴墨鏡耍酷、37.蓋被晚安、38.伸懶腰早安、39.招手快來、40.揮手掰掰'
+      }
+    };
+
+    const STYLES = {
+      '可愛 Q 版': '可愛 Q 版：可愛、活潑、2D 平面貼紙風格，線條乾淨俐落，表情誇張好辨識',
+      '照片級寫實': '照片級寫實：照片級寫實風格、精確的光影與立體細節呈現',
+      '3D 公仔': '3D 公仔：可愛盲盒 3D 公仔質感、柔和立體打光、平滑黏土材質',
+      '扁平插畫': '扁平插畫：現代簡約扁平向量插畫風格、色塊乾淨協調',
+      '童書繪本': '童書繪本：溫馨色鉛筆與粉彩手繪質感、充滿童趣與故事感',
+      '日系 Chibi': '日系 Chibi：日系二頭身 Q 版動漫風格、大眼表情豐富、線條細膩',
+      '復古像素': '復古像素：精緻 16-bit 復古像素藝術（Pixel Art）風格、懷舊可愛',
+      '吉卜力風': '吉卜力風：溫暖手繪動畫電影質感、柔和光影與自然細膩筆觸'
+    };
+
+    let state = {
+      mode: '主角 + 文字',
+      source: '參考上傳圖',
+      theme: '日常用語',
+      palette: '鮮豔亮麗 (LINE標準)',
+      style: '可愛 Q 版',
+      expressions: THEMES['日常用語'].actions,
+      uploadedImage: null,
+      tabIndex: 0,
+      gridX: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8], // 7 internal vertical lines (8 columns)
+      gridY: [1/5, 2/5, 3/5, 4/5],                // 4 internal horizontal lines (5 rows)
+      isAutoCentered: false,
+      currentEmojis: [],
+      completedStep: 0
+    };
+
+    const CHECK_ICON_SVG = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>`;
+
+    // =========================================================================
+    // 2. Step Progress Indicator & UI Initialization
+    // =========================================================================
+    function setStepProgress(completedCount) {
+      state.completedStep = completedCount;
+      for (let i = 1; i <= 3; i++) {
+        const badge = document.getElementById(`stepBadge${i}`);
+        const circle = document.getElementById(`stepCircle${i}`);
+        if (!badge || !circle) continue;
+
+        if (i <= completedCount) {
+          badge.className = 'flex items-center gap-1.5 text-orange-400 font-semibold transition-colors';
+          circle.className = 'w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold shadow-sm shadow-orange-500/30 transition-all';
+          circle.innerHTML = CHECK_ICON_SVG;
+        } else if (i === completedCount + 1) {
+          badge.className = 'flex items-center gap-1.5 text-white font-semibold transition-colors';
+          circle.className = 'w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold transition-all';
+          circle.textContent = String(i);
+        } else {
+          badge.className = 'flex items-center gap-1.5 text-slate-400 font-medium transition-colors';
+          circle.className = 'w-6 h-6 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold transition-all';
+          circle.textContent = String(i);
+        }
+      }
+
+      const line1 = document.getElementById('stepLine1');
+      const line2 = document.getElementById('stepLine2');
+      if (line1) line1.className = `w-6 h-px transition-colors ${completedCount >= 1 ? 'bg-orange-400' : 'bg-surface-border'}`;
+      if (line2) line2.className = `w-6 h-px transition-colors ${completedCount >= 2 ? 'bg-orange-400' : 'bg-surface-border'}`;
+    }
+
+    function init() {
+      setStepProgress(0);
+
+      renderButtons('modeButtons', MODES, state.mode, 'orange', function onModeClick(val) {
+        state.mode = val;
+        renderButtons('modeButtons', MODES, state.mode, 'orange', onModeClick);
+        updateSourceVisibility();
+        updatePromptPreview();
+      });
+
+      renderButtons('sourceButtons', SOURCES, state.source, 'source', function onSourceClick(val) {
+        state.source = val;
+        document.getElementById('customCharacterInput').classList.toggle('hidden', val !== '自訂角色');
+        renderButtons('sourceButtons', SOURCES, state.source, 'source', onSourceClick);
+        updatePromptPreview();
+      });
+
+      renderButtons('themeButtons', Object.keys(THEMES), state.theme, 'blue', function onThemeClick(val) {
+        state.theme = val;
+        const phrasesEl = document.getElementById('phrasesInput');
+        const exprEl = document.getElementById('expressionsInput');
+        if (val === '自訂內容') {
+          phrasesEl.value = '';
+          exprEl.value = THEMES[val].actions;
+          state.expressions = THEMES[val].actions;
+          renderButtons('themeButtons', Object.keys(THEMES), state.theme, 'blue', onThemeClick);
+          updatePhraseCountBadge();
+          updatePromptPreview();
+          phrasesEl.focus();
+        } else {
+          phrasesEl.value = THEMES[val].phrases;
+          exprEl.value = THEMES[val].actions;
+          state.expressions = THEMES[val].actions;
+          renderButtons('themeButtons', Object.keys(THEMES), state.theme, 'blue', onThemeClick);
+          updatePhraseCountBadge();
+          updatePromptPreview();
+        }
+      });
+
+      renderButtons('paletteButtons', Object.keys(PALETTES), state.palette, 'pink', function onPaletteClick(val) {
+        state.palette = val;
+        renderButtons('paletteButtons', Object.keys(PALETTES), state.palette, 'pink', onPaletteClick);
+        updatePromptPreview();
+      });
+
+      renderButtons('styleButtons', Object.keys(STYLES), state.style, 'purple', function onStyleClick(val) {
+        state.style = val;
+        renderButtons('styleButtons', Object.keys(STYLES), state.style, 'purple', onStyleClick);
+        updatePromptPreview();
+      });
+
+      // Initialize textareas
+      document.getElementById('phrasesInput').value = THEMES[state.theme].phrases;
+      document.getElementById('expressionsInput').value = state.expressions;
+      updatePhraseCountBadge();
+      updateSourceVisibility();
+
+      // Live editing listeners
+      document.getElementById('phrasesInput').addEventListener('input', () => {
+        updatePhraseCountBadge();
+        updatePromptPreview();
+      });
+      document.getElementById('expressionsInput').addEventListener('input', (e) => {
+        state.expressions = e.target.value;
+        updatePromptPreview();
+      });
+      document.getElementById('customCharacterInput').addEventListener('input', updatePromptPreview);
+
+      // Sliders & Start Index
+      const tolSlider = document.getElementById('toleranceSlider');
+      tolSlider.addEventListener('input', () => {
+        document.getElementById('toleranceValue').textContent = tolSlider.value;
+      });
+      const smoothSlider = document.getElementById('smoothnessSlider');
+      smoothSlider.addEventListener('input', () => {
+        document.getElementById('smoothnessValue').textContent = smoothSlider.value;
+      });
+      document.getElementById('startIndexInput').addEventListener('change', () => {
+        if (state.uploadedImage && !document.getElementById('workspaceSection').classList.contains('hidden')) {
+          reprocessEmojis();
+        }
+      });
+
+      // Zoom slider
+      const zoomSlider = document.getElementById('zoomSlider');
+      zoomSlider.addEventListener('input', () => {
+        const val = zoomSlider.value;
+        document.getElementById('zoomValue').textContent = `${val}%`;
+        document.getElementById('gridOverlayContainer').style.transform = `scale(${val / 100})`;
+      });
+
+      // Upload listeners
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleFileUpload(e.target.files[0]);
+      });
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-orange-400', 'bg-orange-500/5');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-orange-400', 'bg-orange-500/5');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-orange-400', 'bg-orange-500/5');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFileUpload(e.dataTransfer.files[0]);
+      });
+
+      updatePromptPreview();
+    }
+
+    function updateSourceVisibility() {
+      const isTextOnly = state.mode === '純文字大字';
+      const sec = document.getElementById('sourceSection');
+      const hint = document.getElementById('sourceDisabledHint');
+      if (isTextOnly) {
+        sec.classList.add('opacity-40', 'pointer-events-none');
+        hint.classList.remove('hidden');
+      } else {
+        sec.classList.remove('opacity-40', 'pointer-events-none');
+        hint.classList.add('hidden');
+      }
+    }
+
+    function updatePhraseCountBadge() {
+      const raw = document.getElementById('phrasesInput').value.trim();
+      const items = raw ? raw.split(/[、,，\n]+/).map(s => s.trim()).filter(Boolean) : [];
+      const badge = document.getElementById('phraseCountBadge');
+      const colorClass = items.length === 40 ? 'text-emerald-400' : 'text-orange-300';
+      badge.className = `text-xs font-semibold ${colorClass}`;
+      badge.textContent = `(已填 ${items.length} / 40 句)`;
+    }
+
+    function renderButtons(containerId, items, activeValue, colorTheme, onClick) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const activeStyles = {
+        orange: 'bg-orange-500 text-white border-white shadow-lg shadow-orange-500/25',
+        greenNoBorder: 'bg-line text-white border-transparent shadow-lg shadow-line/20',
+        blue: 'bg-blue-600 text-white border-white shadow-lg shadow-blue-600/25',
+        sourceBlue: 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-600/25',
+        pink: 'bg-pink-600 text-white border-white shadow-lg shadow-pink-600/25',
+        purple: 'bg-purple-600 text-white border-white shadow-lg shadow-purple-600/25'
+      };
+      const hoverStyles = {
+        orange: 'hover:border-orange-400/80 hover:text-white',
+        greenNoBorder: 'hover:border-emerald-400/80 hover:text-white',
+        blue: 'hover:border-blue-300/80 hover:text-white',
+        pink: 'hover:border-pink-300/80 hover:text-white',
+        purple: 'hover:border-purple-300/80 hover:text-white'
+      };
+      const inactiveClass = `px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-surface-input text-slate-300 border border-surface-border transition ${hoverStyles[colorTheme] || hoverStyles.orange}`;
+
+      items.forEach((item) => {
+        const isActive = item === activeValue;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = item;
+        let resolvedTheme = colorTheme;
+        if (colorTheme === 'source') {
+          resolvedTheme = item === '自訂角色' ? 'sourceBlue' : 'greenNoBorder';
+        }
+        const activeClass = `px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition ${activeStyles[resolvedTheme] || activeStyles.orange}`;
+        btn.className = isActive ? activeClass : inactiveClass;
+        btn.onclick = () => onClick(item);
+        container.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 3. Prompt Generator Logic (40 Emojis / 8x5)
+    // =========================================================================
+    function getPromptData() {
+      const rawPhrases = document.getElementById('phrasesInput').value.trim();
+      const phrases = rawPhrases || (state.theme === '自訂內容' ? '請輸入 40 句自訂表情貼短語' : THEMES[state.theme].phrases);
+      const customChar = document.getElementById('customCharacterInput').value.trim();
+      const charText = state.mode === '純文字大字'
+        ? '純高張力藝術文字設計（不出現任何人物或動物角色）'
+        : state.source === '參考上傳圖'
+          ? '參考我上傳的角色圖片（嚴格維持五官、髮型、服裝與特徵一致）'
+          : `使用自訂角色：${customChar || '可愛原創吉祥物角色'}`;
+      const paletteInfo = PALETTES[state.palette];
+      const styleDesc = STYLES[state.style];
+
+      const modeRule = state.mode === '主角 + 文字'
+        ? '單格內角色＋簡短大字合計佔滿約 75%～85% 面積（主角約 60%、粗體短字約 40%），文字緊貼角色側邊或上方且不可遮臉，嚴禁留大面積空綠底。'
+        : state.mode === '只要主角'
+          ? '純角色表情貼，不顯示任何文字或對話框，單格僅包含單一角色本體並放大填滿單格約 80%～85% 面積。'
+          : '純文字大字表情貼，不顯示角色，高張力肥厚 Pop Art 藝術字填滿單格約 80%～85% 面積。';
+
+      const englishModeRule = state.mode === '主角 + 文字'
+        ? 'Each emoji cell (character + short bold text combined) must fill 75%-85% of its square cell area with tight composition (character ~60%, bold text ~40%, text never covering the face, no excessive empty green space).'
+        : state.mode === '只要主角'
+          ? 'Character-only expression emoji with ZERO text or speech bubbles; a single character body must fill 80%-85% of its square cell area.'
+          : 'Typography-only emoji with NO character; bold chunky Pop Art lettering must fill 80%-85% of its square cell area.';
+
+      const plainText = `✅ 40 格表情貼集｜Prompt 建議 (8×5)
+請${charText}生成一張包含 40 個不同動作與表情的表情貼集大圖，也不要使用任何emoji表情符號。
+
+[最高優先級佈局與對位設定]
+- 畫幅設定：2624 × 1632 px（寬高比約 1.61:1 的橫向矩形，嚴禁生成 16:9 過寬比例或 1:1 正方形）。
+- 佈局結構：精確佈局為 5 橫排 (Rows) × 8 直欄 (Columns)，共 40 格；原圖單格比例約 328 × 326 px（接近 1:1 正方形，後續將輸出為 180 × 180 px LINE 表情貼規範）。
+- 強制中心：主角與文字整體重心必須位於每格的精確物理中心。
+- 留邊規範：主體與文字盡量放大填滿格子（佔單格 75%～85% 面積），四周僅保留約 10px～12px 均勻安全邊距，相鄰表情貼之間保留清楚空白間隔，不可互相重疊或貼邊。
+
+[嚴格禁忌]
+- 無物理格線：絕對禁止出現任何單元格框線、分隔線、網格線或編號文字。
+- 背景色：背景必須為 100% 純淨亮綠幕 (#00FF00)，禁止任何陰影、漸層、光暈或發光。
+- 文字與符號限制：每一組 40 張內不能有重複的用語；每一個用語務必呼應對應格的表情動作；確保用語內不能有【】的符號；不可使用任何表情符號。
+- 色彩安全規範：${paletteInfo.desc} 嚴格禁止在角色與文字中使用所有綠色、青色、萊姆色或藍綠色調，並避免使用純黑色；若需要深色對比，請改用深暖褐色或深鐵灰，以確保能與亮綠色背景 (#00FF00) 完美分離。
+- 字體與線條禁忌（因應 180×180 小縮圖）：字體必須極度肥厚、飽滿（採用圓潤可愛手寫體 Rounded Hand-drawn 或波普藝術 Pop Art 圓體字型），嚴格禁止使用任何細線條或筆畫過細的字體；結構需具備「鮮豔內部填充＋粗深色內框＋最外圍一圈平滑白色貼紙切邊」。
+
+[視覺與配色規範]
+- 雙層描邊：主角與文字外圍需具備「粗深色內層邊框」＋「厚度適中平滑白色貼紙切邊外框」。
+- 排版比例：${modeRule}
+- 配色風格：【${state.palette}】
+- 畫風選擇：【${styleDesc}】
+
+[創意修改區]
+- 內容模式：【${state.mode}】
+${state.mode !== '純文字大字' ? `- 主題短語（共 40 句）：【${phrases}】\n` : '- 主題短語：【純主角模式，不顯示任何文字】\n'}- 表情動作參考（8×5 順序）：
+【${state.expressions}】
+
+[English Prompt Enhancement]
+A sprite sheet of 40 distinct LINE emojis arranged in a strict 8 columns by 5 rows grid (8x5 layout), canvas size 2624x1632 px (aspect ratio ~1.61:1, each cell ~328x326 px near-square; strictly NOT 16:9 widescreen and NOT 1:1 square). Flat solid pure chroma key green background (#00FF00) with zero gradients, zero drop shadows, zero glow, and NO grid lines or dividing borders. ${englishModeRule} Every emoji is strictly centered within its invisible cell with a clean 10-12px green margin around the outer smooth white die-cut border so adjacent emojis never touch. Color palette: ${paletteInfo.en} Style: ${state.style}. Bold, chunky, puffy rounded hand-drawn or Pop Art typography with thick strokes (STRICTLY NO thin or hairline fonts), outlined with a bold dark border and an outer smooth white die-cut border.
+
+[輸出格式總結]
+- 格式明細：一張 2624×1632 px 大圖，5橫排 × 8直欄，共 40 個表情貼（後續輸出為 180 × 180 px，符合 LINE 表情貼規範），背景 #00FF00，無格線，主體飽滿並保留約 12px 安全邊距。`;
+
+      return { plainText, phrases, charText, styleDesc, modeRule, paletteInfo };
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function updatePromptPreview() {
+      const { phrases, charText, styleDesc, modeRule, paletteInfo } = getPromptData();
+      const previewEl = document.getElementById('promptPreview');
+
+      const phraseLineHtml = state.mode === '只要主角'
+        ? `• 主題短語：<span class="prompt-tag">【純主角模式，不顯示任何文字】</span>`
+        : `• 主題短語（40 句）：<span class="prompt-tag">【${escapeHtml(phrases)}】</span>`;
+
+      previewEl.innerHTML =
+`<span class="prompt-blue">請</span><span class="prompt-tag">${escapeHtml(charText)}</span><span class="prompt-blue">生成一張包含 40 個不同動作與表情的表情貼集大圖，也不要使用任何emoji表情符號。</span>
+
+<span class="text-white font-bold">[最高優先級佈局與對位設定]</span>
+• 畫幅設定：<span class="prompt-blue">2624 × 1632 px（寬高比約 1.61:1 的橫向矩形，嚴禁生成 16:9 過寬比例或 1:1 正方形）。</span>
+• 佈局結構：<span class="prompt-blue">精確佈局為 5 橫排 (Rows) × 8 直欄 (Columns)，共 40 格；原圖單格約 328 × 326 px（後續輸出為 180 × 180 px LINE 表情貼規範）。</span>
+• 強制中心：<span class="prompt-blue">主角與文字整體重心必須位於每格的精確物理中心。</span>
+• 留邊規範：<span class="prompt-blue">主體與文字盡量放大填滿格子（佔單格 75%～85% 面積），四周保留約 10px～12px 均勻安全邊距，相鄰表情貼不可重疊或貼邊。</span>
+
+<span class="text-white font-bold">[嚴格禁忌]</span>
+• 無物理格線：<span class="prompt-blue">絕對禁止出現任何單元格框線、分隔線、網格線或編號文字。</span>
+• 背景色：<span class="prompt-blue">背景必須為 100% 純淨亮綠幕 (#00FF00)，禁止任何陰影、漸層或光暈。</span>
+• 色彩安全規範：<span class="prompt-blue">${escapeHtml(paletteInfo.desc)} 嚴禁使用綠色、青色、萊姆色、藍綠色與純黑色。</span>
+• 字體與線條禁忌：<span class="prompt-blue">字體必須極度肥厚、飽滿（圓潤可愛手寫體或 Pop Art 圓體字型），嚴禁細線條字體；具備「鮮豔填充＋粗深色內框＋平滑白色貼紙切邊」。</span>
+
+<span class="text-white font-bold">[視覺與配色規範]</span>
+• 排版比例：<span class="prompt-blue">${escapeHtml(modeRule)}</span>
+• 配色風格：<span class="prompt-tag">【${escapeHtml(state.palette)}】</span>
+• 畫風選擇：<span class="prompt-tag">【${escapeHtml(styleDesc)}】</span>
+
+<span class="text-white font-bold">[創意修改區]</span>
+• 內容模式：<span class="prompt-tag">【${escapeHtml(state.mode)}】</span>
+${phraseLineHtml}
+• 表情動作參考（8×5 順序）：
+<span class="prompt-tag">【${escapeHtml(state.expressions)}】</span>
+
+<span class="text-white font-bold">[輸出格式總結]</span>
+• 格式明細：<span class="prompt-blue">一張 2624×1632 px 大圖，5橫排 × 8直欄，共 40 個表情貼（後續輸出為 180 × 180 px，符合 LINE 表情貼規範），背景 #00FF00，無格線，主體飽滿並保留約 12px 安全邊距。</span>`;
+    }
+
+    // =========================================================================
+    // 4. Image Upload, Draggable 7x4 Grid Lines (X/Y), 8x5 Split & Chroma Key
+    // =========================================================================
+    function handleFileUpload(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          state.uploadedImage = img;
+          state.isAutoCentered = false;
+          updateAutoCenterBtnUI();
+
+          setStepProgress(1);
+
+          const warning = document.getElementById('dimWarning');
+          const targetRatio = 2624 / 1632;
+          const actualRatio = img.width / img.height;
+          const ratioDiffPct = Math.abs(actualRatio - targetRatio) / targetRatio * 100;
+          const isExactSize = img.width === 2624 && img.height === 1632;
+          const isRatioMismatch = ratioDiffPct > 2;
+
+          if (!isExactSize || isRatioMismatch) {
+            warning.classList.remove('hidden');
+            const reason = isRatioMismatch
+              ? `寬高比偏差 ${ratioDiffPct.toFixed(1)}%（超過 2% 容許誤差，切圖後建議點擊「全部自動置中」補正比例）`
+              : '像素尺寸與建議規格不完全一致';
+            document.getElementById('dimWarningText').textContent =
+              `目前尺寸：${img.width} × ${img.height} px，${reason}。建議規格為 2624 × 1632 px（原圖裁切格約 328 × 326 px，最終輸出 180 × 180 px）。`;
+          } else {
+            warning.classList.add('hidden');
+          }
+
+          document.getElementById('imageMetaText').textContent =
+            `檔名：${file.name} ｜ 原始尺寸：${img.width} × ${img.height} px ｜ 單格輸出 180 × 180 px（8×5 共 40 張）`;
+
+          document.getElementById('uploadPromptUI').classList.add('hidden');
+          document.getElementById('uploadedPreviewUI').classList.remove('hidden');
+          document.getElementById('uploadedPreviewImg').src = e.target.result;
+          document.getElementById('dropZone').classList.remove('cursor-pointer');
+          resetGridLines();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetGridLines() {
+      // 7 vertical lines for 8 columns
+      state.gridX = [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8];
+      // 4 horizontal lines for 5 rows
+      state.gridY = [1/5, 2/5, 3/5, 4/5];
+      renderGridLines();
+    }
+
+    function renderGridLines() {
+      const layer = document.getElementById('gridLinesLayer');
+      layer.innerHTML = '';
+
+      state.gridX.forEach((pct, i) => {
+        const line = document.createElement('div');
+        line.className = 'grid-line-v';
+        line.style.left = `${pct * 100}%`;
+        makeLineDraggable(line, 'x', i);
+        layer.appendChild(line);
+      });
+
+      state.gridY.forEach((pct, i) => {
+        const line = document.createElement('div');
+        line.className = 'grid-line-h';
+        line.style.top = `${pct * 100}%`;
+        makeLineDraggable(line, 'y', i);
+        layer.appendChild(line);
+      });
+    }
+
+    function makeLineDraggable(el, axis, index) {
+      const onStart = (startEvent) => {
+        startEvent.preventDefault();
+        startEvent.stopPropagation();
+        const container = document.getElementById('gridLinesLayer');
+        const rect = container.getBoundingClientRect();
+
+        const onMove = (moveEvent) => {
+          const clientX = moveEvent.touches ? moveEvent.touches[0].clientX : moveEvent.clientX;
+          const clientY = moveEvent.touches ? moveEvent.touches[0].clientY : moveEvent.clientY;
+          if (axis === 'x') {
+            let pct = (clientX - rect.left) / rect.width;
+            const min = index === 0 ? 0.03 : state.gridX[index - 1] + 0.03;
+            const max = index === state.gridX.length - 1 ? 0.97 : state.gridX[index + 1] - 0.03;
+            pct = Math.max(min, Math.min(max, pct));
+            state.gridX[index] = pct;
+            el.style.left = `${pct * 100}%`;
+          } else {
+            let pct = (clientY - rect.top) / rect.height;
+            const min = index === 0 ? 0.04 : state.gridY[index - 1] + 0.04;
+            const max = index === state.gridY.length - 1 ? 0.96 : state.gridY[index + 1] - 0.04;
+            pct = Math.max(min, Math.min(max, pct));
+            state.gridY[index] = pct;
+            el.style.top = `${pct * 100}%`;
+          }
+        };
+
+        const onEnd = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onEnd);
+          window.removeEventListener('touchmove', onMove);
+          window.removeEventListener('touchend', onEnd);
+        };
+
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onEnd);
+      };
+
+      el.addEventListener('mousedown', onStart);
+      el.addEventListener('touchstart', onStart, { passive: false });
+    }
+
+    function startCutting() {
+      if (!state.uploadedImage) {
+        showToast('請先上傳表情貼原始檔！');
+        return;
+      }
+
+      setStepProgress(2);
+
+      document.getElementById('workspaceSection').classList.remove('hidden');
+      reprocessEmojis();
+      document.getElementById('workspaceSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast('已完成 40 格表情貼切割與去背！');
+    }
+
+    function updateAutoCenterBtnUI() {
+      const btn = document.getElementById('autoCenterBtn');
+      if (!btn) return;
+      if (state.isAutoCentered) {
+        btn.textContent = '✓ 已自動置中與統一比例';
+        btn.classList.remove('bg-sky-600', 'hover:bg-sky-500');
+        btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+      } else {
+        btn.textContent = '全部自動置中';
+        btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+        btn.classList.add('bg-sky-600', 'hover:bg-sky-500');
+      }
+    }
+
+    function autoCenterAllEmojis() {
+      state.isAutoCentered = true;
+      updateAutoCenterBtnUI();
+      reprocessEmojis();
+      showToast('已將 40 張表情貼自動置中，並套用統一比例安全放大！');
+    }
+
+    // =========================================================================
+    // 5. Noise-Filtered Bounding Box & Unified Safe Scaling (180×180 px)
+    // =========================================================================
+    function getCleanBoundingBox(canvas) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const data = ctx.getImageData(0, 0, w, h).data;
+
+      const mask = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        if (data[i * 4 + 3] > 128) mask[i] = 1;
+      }
+
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = y * w + x;
+          if (!mask[idx]) continue;
+
+          let neighbors = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= h) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= w || (dx === 0 && dy === 0)) continue;
+              if (mask[ny * w + nx]) neighbors++;
+            }
+          }
+
+          if (neighbors >= 2) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (maxX < minX || maxY < minY) {
+        return { minX: 0, minY: 0, maxX: w - 1, maxY: h - 1, contentW: w, contentH: h, valid: false };
+      }
+
+      minX = Math.max(0, minX - 2);
+      minY = Math.max(0, minY - 2);
+      maxX = Math.min(w - 1, maxX + 2);
+      maxY = Math.min(h - 1, maxY + 2);
+
+      return {
+        minX,
+        minY,
+        maxX,
+        maxY,
+        contentW: maxX - minX + 1,
+        contentH: maxY - minY + 1,
+        valid: true
+      };
+    }
+
+    function fitCanvasContain(sourceCanvas, targetW, targetH, paddingPx = 10) {
+      const out = document.createElement('canvas');
+      out.width = targetW;
+      out.height = targetH;
+      const ctx = out.getContext('2d');
+      ctx.clearRect(0, 0, targetW, targetH);
+
+      const availW = Math.max(1, targetW - paddingPx * 2);
+      const availH = Math.max(1, targetH - paddingPx * 2);
+
+      const scale = Math.min(availW / sourceCanvas.width, availH / sourceCanvas.height);
+      const drawW = Math.max(1, Math.round(sourceCanvas.width * scale));
+      const drawH = Math.max(1, Math.round(sourceCanvas.height * scale));
+      const destX = Math.round((targetW - drawW) / 2);
+      const destY = Math.round((targetH - drawH) / 2);
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(sourceCanvas, destX, destY, drawW, drawH);
+      return out;
+    }
+
+    function reprocessEmojis() {
+      const img = state.uploadedImage;
+      if (!img) return;
+
+      const xBounds = [0, ...state.gridX, 1];
+      const yBounds = [0, ...state.gridY, 1];
+      const enableKey = document.getElementById('enableChromaKey').checked;
+      const tolerance = parseInt(document.getElementById('toleranceSlider').value, 10);
+      const smoothness = parseInt(document.getElementById('smoothnessSlider').value, 10) || 0;
+      const enableDespill = document.getElementById('enableDespill').checked;
+      const startIndex = parseInt(document.getElementById('startIndexInput').value, 10) || 1;
+
+      const grid = document.getElementById('emojisGrid');
+      grid.innerHTML = '';
+      state.currentEmojis = [];
+
+      const rawCells = [];
+      // 5 rows × 8 columns = 40 emojis
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 8; c++) {
+          const idx = r * 8 + c;
+          const sx = xBounds[c] * img.width;
+          const sy = yBounds[r] * img.height;
+          const sw = (xBounds[c + 1] - xBounds[c]) * img.width;
+          const sh = (yBounds[r + 1] - yBounds[r]) * img.height;
+
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(sw));
+          canvas.height = Math.max(1, Math.round(sh));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+          if (enableKey) {
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imgData.data;
+            const threshold = tolerance * 0.5;
+            const feather = Math.max(1, smoothness);
+
+            for (let i = 0; i < data.length; i += 4) {
+              const red = data[i];
+              const green = data[i + 1];
+              const blue = data[i + 2];
+              const maxRB = Math.max(red, blue);
+              const greenExcess = green - maxRB;
+
+              if (green > 90 && greenExcess > threshold) {
+                data[i + 3] = 0;
+              } else if (smoothness > 0 && green > 70 && greenExcess > threshold - feather) {
+                const factor = (threshold - greenExcess) / feather;
+                data[i + 3] = Math.round(data[i + 3] * Math.max(0, Math.min(1, factor)));
+              }
+
+              if (enableDespill && data[i + 3] > 0 && green > maxRB) {
+                data[i + 1] = Math.round((maxRB + green) * 0.5);
+              }
+            }
+            ctx.putImageData(imgData, 0, 0);
+          }
+
+          const bbox = getCleanBoundingBox(canvas);
+          rawCells.push({ idx, canvas, bbox });
+        }
+      }
+
+      const TARGET_W = 180;
+      const TARGET_H = 180;
+      const SAFE_PADDING = 10;
+      const AVAIL_W = TARGET_W - SAFE_PADDING * 2;
+      const AVAIL_H = TARGET_H - SAFE_PADDING * 2;
+      const MAX_BOOST_RATIO = 1.45;
+
+      let unifiedPackScale = null;
+      if (state.isAutoCentered) {
+        let minAllowedPackScale = Infinity;
+        let maxBaseScale = 0;
+
+        rawCells.forEach(({ canvas, bbox }) => {
+          const baseScale = Math.min(AVAIL_W / canvas.width, AVAIL_H / canvas.height);
+          if (baseScale > maxBaseScale) maxBaseScale = baseScale;
+
+          if (bbox.valid) {
+            const fitScale = Math.min(AVAIL_W / bbox.contentW, AVAIL_H / bbox.contentH);
+            if (fitScale < minAllowedPackScale) {
+              minAllowedPackScale = fitScale;
+            }
+          }
+        });
+
+        if (Number.isFinite(minAllowedPackScale) && maxBaseScale > 0) {
+          unifiedPackScale = Math.min(minAllowedPackScale, maxBaseScale * MAX_BOOST_RATIO);
+        }
+      }
+
+      const activeTabNum = String(startIndex + state.tabIndex).padStart(2, '0');
+      const activeTabBadge = document.getElementById('activeTabBadge');
+      if (activeTabBadge) activeTabBadge.textContent = `#${activeTabNum}`;
+
+      rawCells.forEach(({ idx, canvas, bbox }) => {
+        const fileNum = String(startIndex + idx).padStart(2, '0');
+        let exportCanvas;
+
+        if (state.isAutoCentered && bbox.valid && unifiedPackScale) {
+          const cellMaxScale = Math.min(AVAIL_W / bbox.contentW, AVAIL_H / bbox.contentH);
+          const appliedScale = Math.min(unifiedPackScale, cellMaxScale);
+
+          const drawW = Math.max(1, Math.round(bbox.contentW * appliedScale));
+          const drawH = Math.max(1, Math.round(bbox.contentH * appliedScale));
+          const destX = Math.round((TARGET_W - drawW) / 2);
+          const destY = Math.round((TARGET_H - drawH) / 2);
+
+          exportCanvas = document.createElement('canvas');
+          exportCanvas.width = TARGET_W;
+          exportCanvas.height = TARGET_H;
+          const outCtx = exportCanvas.getContext('2d');
+          outCtx.imageSmoothingEnabled = true;
+          outCtx.imageSmoothingQuality = 'high';
+          outCtx.drawImage(
+            canvas,
+            bbox.minX,
+            bbox.minY,
+            bbox.contentW,
+            bbox.contentH,
+            destX,
+            destY,
+            drawW,
+            drawH
+          );
+        } else {
+          exportCanvas = fitCanvasContain(canvas, TARGET_W, TARGET_H, SAFE_PADDING);
+        }
+
+        const dataUrl = exportCanvas.toDataURL('image/png');
+        state.currentEmojis.push({ fileNum, dataUrl, sourceCanvas: exportCanvas });
+
+        const isTab = state.tabIndex === idx;
+        const card = document.createElement('div');
+        card.className = isTab
+          ? 'bg-surface-input rounded-xl border border-orange-400/70 p-2.5 flex flex-col gap-2 shadow-md shadow-orange-500/10'
+          : 'bg-surface-input rounded-xl border border-surface-border p-2.5 flex flex-col gap-2';
+
+        const preview = document.createElement('div');
+        preview.className = 'checkerboard rounded-lg overflow-hidden aspect-square flex items-center justify-center border border-slate-700/60';
+        const previewImg = document.createElement('img');
+        previewImg.src = dataUrl;
+        previewImg.alt = `Emoji ${fileNum}`;
+        previewImg.className = 'max-w-full max-h-full object-contain';
+        preview.appendChild(previewImg);
+
+        const meta = document.createElement('div');
+        meta.className = 'flex items-center justify-between text-[11px]';
+        meta.innerHTML = `<span class="font-mono font-bold text-slate-300">${fileNum}.png <span class="text-[10px] font-normal text-slate-500">180²</span></span>`;
+
+        const downloadBtn = document.createElement('a');
+        downloadBtn.href = dataUrl;
+        downloadBtn.download = `${fileNum}.png`;
+        downloadBtn.textContent = '下載';
+        downloadBtn.className = 'text-sky-400 hover:underline font-medium';
+        meta.appendChild(downloadBtn);
+
+        const tabBtn = document.createElement('button');
+        tabBtn.type = 'button';
+        tabBtn.textContent = isTab ? '✓ Tab 封面' : '設為 Tab';
+        tabBtn.className = isTab
+          ? 'w-full py-1 rounded-md text-[11px] font-bold bg-orange-500 text-white transition'
+          : 'w-full py-1 rounded-md text-[11px] font-medium bg-surface-card text-slate-400 border border-surface-border hover:text-white hover:border-orange-400/50 transition';
+        tabBtn.onclick = () => {
+          state.tabIndex = idx;
+          reprocessEmojis();
+          showToast(`已設定 ${fileNum}.png 為 Tab 標籤圖 (96×74 px)`);
+        };
+
+        card.appendChild(preview);
+        card.appendChild(meta);
+        card.appendChild(tabBtn);
+        grid.appendChild(card);
+      });
+    }
+
+    async function downloadAllZip() {
+      if (!state.currentEmojis.length) {
+        showToast('請先切割表情貼後再下載 ZIP！');
+        return;
+      }
+      if (typeof JSZip === 'undefined') {
+        showToast('JSZip 載入中，請稍後再試');
+        return;
+      }
+
+      const zip = new JSZip();
+      state.currentEmojis.forEach(({ fileNum, dataUrl }) => {
+        const base64 = dataUrl.split(',')[1];
+        zip.file(`${fileNum}.png`, base64, { base64: true });
+      });
+
+      // LINE Emoji requires tab.png (96 × 74 px), no main.png needed
+      const tabEmoji = state.currentEmojis[state.tabIndex] || state.currentEmojis[0];
+      if (tabEmoji && tabEmoji.sourceCanvas) {
+        const tabCanvas = fitCanvasContain(tabEmoji.sourceCanvas, 96, 74, 4);
+        zip.file('tab.png', tabCanvas.toDataURL('image/png').split(',')[1], { base64: true });
+      }
+
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `line_emojis_pack_${new Date().getTime()}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setStepProgress(3);
+      showToast('已開始下載完整 ZIP（40 張 180×180 表情貼 + 96×74 tab.png）！');
+    }
+
+    function resetToUploadWorkspace() {
+      const workspaceSection = document.getElementById('workspaceSection');
+      const emojisGrid = document.getElementById('emojisGrid');
+      const fileInput = document.getElementById('fileInput');
+      const dimWarning = document.getElementById('dimWarning');
+
+      if (workspaceSection) workspaceSection.classList.add('hidden');
+      if (emojisGrid) emojisGrid.innerHTML = '';
+      if (dimWarning) dimWarning.classList.add('hidden');
+      if (fileInput) fileInput.value = '';
+
+      state.currentEmojis = [];
+      state.isAutoCentered = false;
+      state.tabIndex = 0;
+      updateAutoCenterBtnUI();
+
+      const previewImg = document.getElementById('uploadedPreviewImg');
+      const hasPreviewSrc = Boolean(previewImg && previewImg.getAttribute('src'));
+
+      state.uploadedImage = null;
+
+      const zoomSlider = document.getElementById('zoomSlider');
+      const zoomValue = document.getElementById('zoomValue');
+      const gridOverlayContainer = document.getElementById('gridOverlayContainer');
+      if (zoomSlider) zoomSlider.value = '100';
+      if (zoomValue) zoomValue.textContent = '100%';
+      if (gridOverlayContainer) gridOverlayContainer.style.transform = 'scale(1)';
+
+      if (hasPreviewSrc) {
+        const restoredImg = new Image();
+        restoredImg.onload = () => {
+          state.uploadedImage = restoredImg;
+        };
+        restoredImg.src = previewImg.src;
+
+        document.getElementById('uploadPromptUI').classList.add('hidden');
+        document.getElementById('uploadedPreviewUI').classList.remove('hidden');
+        document.getElementById('dropZone').classList.remove('cursor-pointer');
+        resetGridLines();
+        setStepProgress(1);
+      } else {
+        document.getElementById('uploadedPreviewUI').classList.add('hidden');
+        document.getElementById('uploadPromptUI').classList.remove('hidden');
+        document.getElementById('dropZone').classList.add('cursor-pointer');
+        setStepProgress(0);
+      }
+
+      const uploadSection = document.getElementById('uploadSection');
+      if (uploadSection) {
+        uploadSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      showToast('已清除預覽工作區，可重新調整格線或更換圖片');
+    }
+
+    // =========================================================================
+    // 6. Clipboard & Toast Utilities
+    // =========================================================================
+    function copyTextToClipboard(text, message) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(message);
+      } catch (err) {
+        showToast('複製失敗，請手動選取文字複製');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function copyFullPrompt() {
+      const { plainText } = getPromptData();
+      copyTextToClipboard(plainText, '已複製 8×5 表情貼 Prompt！請前往 Gemini 貼上');
+      const btn = document.getElementById('copyPromptBtn');
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<span>✓ 已複製！前往 Gemini 貼上</span>';
+      btn.classList.replace('bg-orange-500', 'bg-emerald-500');
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+        btn.classList.replace('bg-emerald-500', 'bg-orange-500');
+      }, 2500);
+    }
+
+    function copyFixPrompt(type) {
+      const fixes = {
+        ratio: '請維持相同的角色與 40 個表情貼內容，但將畫布強制調整為 2624 × 1632 px（寬高比約 1.61:1，嚴禁輸出 16:9 寬螢幕比例或正方形），嚴格排列為 8 欄 × 5 列共 40 格，並將每格的主體放大填滿單格 75%～85% 面積，四周保留約 12px 的 #00FF00 綠色安全邊距且相鄰格互不重疊。',
+        grid: '請移除圖片中所有的黑色/白色格線、分隔線、編號與表情貼底下的投影陰影，將整個背景替換為完全均勻、無漸層的純亮綠色（#00FF00）。',
+        spill: '請加厚每一張表情貼與文字最外圈的純白色圓滑外框（die-cut border），並清除任何綠色或青色環境光反射，讓主體與 #00FF00 綠幕背景之間有非常銳利且乾淨的白色隔離帶。'
+      };
+      copyTextToClipboard(fixes[type], '已複製修正指令！');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

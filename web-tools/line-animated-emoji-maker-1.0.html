@@ -1,0 +1,2288 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LINE動態表情貼自動化助手 1.0 | 安賽爾's日常筆記</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip for downloading complete animated emoji pack -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Pako (UPNG compression dependency) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+  <!-- UPNG.js (Pure frontend RGBA to APNG encoder) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/upng-js/2.1.0/UPNG.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            emoji: {
+              DEFAULT: '#fb923c',
+              dark: '#ea580c',
+              glow: 'rgba(251, 146, 60, 0.25)',
+            },
+            line: {
+              DEFAULT: '#06C755',
+              dark: '#05a646',
+            },
+            surface: {
+              bg: '#F6EBCE',
+              card: '#F6EBCE',
+              sub: '#E5BF89',
+              border: '#A78B71',
+              input: '#E5BF89',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F6EBCE;
+      color: #e2e8f0;
+      scroll-behavior: smooth;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #E5BF89;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #A78B71;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #6F5849;
+    }
+    /* Checkerboard background for transparent APNG preview */
+    .checkerboard {
+      background-image:
+        linear-gradient(45deg, #E5BF89 25%, transparent 25%),
+        linear-gradient(-45deg, #E5BF89 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #E5BF89 75%),
+        linear-gradient(-45deg, transparent 75%, #E5BF89 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+    /* Orange editable tag highlight inside Prompt Preview */
+    .prompt-tag {
+      color: #fb923c;
+      background-color: rgba(251, 146, 60, 0.14);
+      border: 1px solid rgba(251, 146, 60, 0.35);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-weight: 600;
+    }
+    .prompt-blue {
+      color: #60a5fa;
+    }
+    /* Draggable 7x4 Grid Overlay Lines */
+    .grid-line-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      margin-left: -1.5px;
+      background-color: #06C755;
+      box-shadow: 0 0 6px rgba(6, 199, 85, 0.95);
+      cursor: col-resize;
+      z-index: 20;
+      touch-action: none;
+    }
+    .grid-line-h {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      margin-top: -1.5px;
+      background-color: #38bdf8;
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.95);
+      cursor: row-resize;
+      z-index: 20;
+      touch-action: none;
+    }
+    /* Draggable Orange Outer Bleed Bounds */
+    .grid-bound-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      margin-left: -1.5px;
+      background-color: #fb923c;
+      box-shadow: 0 0 6px rgba(251, 146, 60, 0.95);
+      cursor: col-resize;
+      z-index: 22;
+      touch-action: none;
+    }
+    .grid-bound-h {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      margin-top: -1.5px;
+      background-color: #fb923c;
+      box-shadow: 0 0 6px rgba(251, 146, 60, 0.95);
+      cursor: row-resize;
+      z-index: 22;
+      touch-action: none;
+    }
+    .eyedropper-active {
+      cursor: crosshair !important;
+    }
+    .editable-orange-box {
+      line-height: 1.6;
+      border: 1px solid #A78B71;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .editable-orange-box:hover {
+      border-color: #6F5849;
+      background-color: #E5BF89;
+    }
+    .editable-orange-box:focus {
+      outline: none;
+      border-color: #6F5849;
+      box-shadow: 0 0 0 3px rgba(111, 88, 73, 0.25);
+      background-color: #E5BF89;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-20">
+
+  <!-- Toast Notification (replaces alert) -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 hidden items-center gap-3 bg-[#6F5849] text-white px-5 py-3 rounded-xl shadow-2xl border border-[#A78B71] transition-all duration-300">
+    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+    </svg>
+    <span id="toastMessage" class="text-sm font-medium">操作完成！</span>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-40 bg-[#F6EBCE]/90 backdrop-blur-md border-b border-surface-border">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-400/50 flex items-center justify-center text-orange-400 shrink-0 shadow-lg shadow-orange-500/10">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 5.91 2 10.74c0 4.33 3.55 7.95 8.35 8.63.33.07.77.22.88.5.1.26.07.66.03.92l-.14.84c-.04.25-.2.99.87.54 1.07-.45 5.77-3.4 7.87-5.82C21.37 14.53 22 12.71 22 10.74 22 5.91 17.52 2 12 2z"/>
+              <circle cx="9" cy="10" r="1" fill="currentColor" />
+              <circle cx="15" cy="10" r="1" fill="currentColor" />
+              <path d="M9 13.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5" />
+            </svg>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2 leading-none">
+            <span>LINE動態表情貼自動化助手</span>
+            <span class="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/40 text-orange-400 leading-normal">1.0</span>
+          </h1>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-400 pl-0.5">
+          <div class="w-5 h-5 rounded-full overflow-hidden shrink-0 border border-[#A78B71] bg-surface-card flex items-center justify-center">
+            <img
+              src="./anselchan-logo.png"
+              alt="安賽爾's日常筆記 Logo"
+              class="w-full h-full object-cover"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            />
+            <svg class="w-full h-full hidden text-orange-400 p-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8M9.5 9.5h.01M14.5 9.5h.01" />
+            </svg>
+          </div>
+          <p class="leading-none">
+            <span class="text-slate-200 font-medium">安賽爾's日常筆記</span>
+            <span class="mx-1 text-slate-600">|</span>
+            <span class="text-orange-400 font-semibold">飆速製作 LINE 動態表情貼工廠 (APNG)</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- 4-Step Progress Indicator (Orange Brand Theme) -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 bg-surface-card px-4 py-2 rounded-full border border-[#A78B71] text-xs sm:text-sm shadow-inner">
+        <div id="stepBadge1" class="flex items-center gap-1.5 text-white font-semibold transition-colors">
+          <span class="step-circle w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold transition-all">1</span>
+          <span>生圖與生影</span>
+        </div>
+        <div id="stepLine1" class="w-4 h-px bg-[#A78B71] transition-colors"></div>
+        <div id="stepBadge2" class="flex items-center gap-1.5 text-slate-400 font-medium transition-colors">
+          <span class="step-circle w-6 h-6 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold transition-all">2</span>
+          <span>上傳與格線</span>
+        </div>
+        <div id="stepLine2" class="w-4 h-px bg-[#A78B71] transition-colors"></div>
+        <div id="stepBadge3" class="flex items-center gap-1.5 text-slate-400 font-medium transition-colors">
+          <span class="step-circle w-6 h-6 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold transition-all">3</span>
+          <span>去背轉 APNG</span>
+        </div>
+        <div id="stepLine3" class="w-4 h-px bg-[#A78B71] transition-colors"></div>
+        <div id="stepBadge4" class="flex items-center gap-1.5 text-slate-400 font-medium transition-colors">
+          <span class="step-circle w-6 h-6 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold transition-all">4</span>
+          <span>打包</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 mt-8 space-y-8">
+
+    <!-- CDN Library Warning -->
+    <div id="cdnErrorBanner" class="hidden bg-[#E5BF89] border border-[#6F5849] text-red-200 px-4 py-3 rounded-xl text-sm flex items-start gap-3">
+      <svg class="w-5 h-5 shrink-0 mt-0.5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+      </svg>
+      <div>
+        <p class="font-bold">外部 APNG 編碼函式庫載入異常</p>
+        <p id="cdnErrorDetail" class="text-xs mt-1"></p>
+      </div>
+    </div>
+
+    <!-- Top Section: Video Upload & Steps Guide -->
+    <section id="uploadSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Upload Card (Left 7 cols) -->
+      <div id="uploadCard" class="lg:col-span-7 bg-surface-card rounded-2xl border border-[#A78B71] p-5 sm:p-6 flex flex-col">
+        <h2 class="text-xl font-bold text-white text-center mb-4">上傳您的 8×5 動態表情貼影片 (.mp4)</h2>
+
+        <!-- Spec Info Box -->
+        <div class="bg-surface-input rounded-xl border border-[#A78B71] p-4 mb-4 text-sm text-slate-300 space-y-2">
+          <p class="font-semibold text-white underline decoration-slate-500 underline-offset-4">
+            請上傳經 Google Flow 生成的 8×5 含綠幕 (#00FF00) 動態表情貼影片 (.mp4 / .webm)：
+          </p>
+          <p>(1) 建議底圖與影片比例對齊 <span class="text-sky-400 font-mono font-semibold">16:9（如 2560×1440 或 1920×1080）</span> 並保留四周 10%～15% 安全綠幕留白，避免上下排角色被裁切。</p>
+          <p>(2) 系統會自動跟隨影片真實寬高比，您可拖曳 <span class="text-line font-semibold">7 條綠色垂直線</span>、<span class="text-sky-400 font-semibold">4 條藍色水平線</span> 與 <span class="text-orange-400 font-semibold">橘色外圍出血框</span> 精準對位 40 格，輸出為 <span class="text-sky-400 font-mono font-semibold">180 × 180 px</span> 動態 APNG。</p>
+          <p class="text-xs text-yellow-400 font-medium pt-1">💡 可以先用下方 <a href="#promptMaster" class="underline font-semibold hover:text-yellow-300">【AI 提示詞大師】</a> 生成 16:9 底圖 ➔ 送進 Google Flow 生成 .mp4 綠幕影片 ➔ 再回到此處一鍵切圖去背轉 APNG！</p>
+        </div>
+
+        <!-- Video Warning Banner -->
+        <div id="videoWarning" class="hidden mb-4 p-4 rounded-xl bg-[#E5BF89] border border-[#6F5849] text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="font-bold text-amber-300">影片尺寸或長度提醒</p>
+            <p id="videoWarningText">-</p>
+          </div>
+          <button type="button" onclick="copyFixPrompt('camera')" class="shrink-0 px-3 py-2 rounded-lg bg-[#A78B71] hover:bg-[#6F5849] border border-[#6F5849] text-amber-200 font-semibold transition">
+            複製 Flow 固定鏡頭指令
+          </button>
+        </div>
+
+        <!-- Drag & Drop Zone + Interactive Video Grid Preview -->
+        <div id="dropZone" class="flex-1 min-h-[240px] rounded-2xl border-2 border-dashed border-[#A78B71] hover:border-[#6F5849] bg-[#E5BF89]/60 transition flex flex-col items-center justify-center p-4 text-center cursor-pointer relative overflow-hidden">
+          <!-- Default Upload Prompt -->
+          <div id="uploadPromptUI" class="flex flex-col items-center justify-center py-8">
+            <div class="w-14 h-14 rounded-2xl bg-surface-card border border-[#A78B71] flex items-center justify-center text-orange-400 mb-4 shadow-lg shadow-[#6F5849]/10">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+            </div>
+            <label for="videoInput" class="px-6 py-2.5 rounded-full bg-[#A78B71] text-slate-900 font-bold text-sm hover:bg-[#6F5849] transition cursor-pointer shadow-md">
+              選擇 MP4 / WebM 影片
+            </label>
+            <input id="videoInput" type="file" accept="video/mp4,video/webm,video/*" class="hidden" />
+            <p class="text-xs text-slate-400 mt-3">或直接將 Google Flow 生成的 8×5 動態表情貼影片拖曳至此處</p>
+          </div>
+
+          <!-- Uploaded Video & Draggable Grid Lines Preview -->
+          <div id="uploadedPreviewUI" class="hidden w-full flex flex-col items-center gap-3">
+            <div class="w-full overflow-auto flex justify-center bg-[#6F5849] rounded-xl p-2 border border-[#6F5849]">
+              <div id="gridOverlayContainer" class="relative inline-block leading-none select-none max-w-full" style="transform-origin: center top;">
+                <video id="uploadedVideo" playsinline muted loop class="block max-w-full w-auto h-auto max-h-[420px] rounded"></video>
+                <!-- Dynamic draggable 7x4 inner lines & orange outer bleed bounds -->
+                <div id="gridLinesLayer" class="absolute inset-0"></div>
+              </div>
+            </div>
+
+            <!-- Video Playback & Seek Controls -->
+            <div class="w-full bg-surface-card p-3 rounded-xl border border-[#A78B71] flex flex-wrap items-center gap-3 text-xs">
+              <button type="button" id="playPauseBtn" class="px-3 py-1.5 rounded-lg bg-[#A78B71] hover:bg-[#6F5849] border border-[#6F5849] text-white font-semibold transition flex items-center gap-1.5">
+                <span id="playPauseText">▶ 播放</span>
+              </button>
+              <div class="flex-1 min-w-[180px] flex items-center gap-2">
+                <span class="text-slate-400 whitespace-nowrap">時間軸：</span>
+                <input type="range" id="seekSlider" min="0" max="1" step="0.02" value="0" class="w-full accent-[#A78B71] cursor-pointer" />
+                <span id="seekTimeText" class="font-mono text-white w-12 text-right">0.00s</span>
+              </div>
+              <button type="button" id="eyedropperBtn" class="px-3 py-1.5 rounded-lg bg-[#E5BF89] hover:bg-[#6F5849] border border-[#A78B71] text-emerald-300 font-semibold transition">
+                吸取背景色
+              </button>
+            </div>
+
+            <!-- Grid & Export CTA Controls -->
+            <div class="w-full bg-surface-card p-3 rounded-xl border border-[#A78B71] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-1.5 cursor-pointer text-orange-300 font-medium">
+                  <input type="checkbox" id="toggleOuterBounds" checked class="accent-[#A78B71] w-3.5 h-3.5" />
+                  <span>顯示外圍出血框</span>
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-slate-400">縮放：</span>
+                  <input type="range" id="zoomSlider" min="50" max="150" value="100" class="w-20 accent-[#A78B71]" />
+                  <span id="zoomValue" class="text-white font-mono w-9 text-right">100%</span>
+                </div>
+                <button type="button" onclick="resetGridLines()" class="px-2.5 py-1.5 rounded-lg bg-[#E5BF89] hover:bg-[#6F5849] border border-[#A78B71] text-slate-300 transition">
+                  重置格線
+                </button>
+                <label for="videoInput" class="px-2.5 py-1.5 rounded-lg bg-[#E5BF89] hover:bg-[#6F5849] border border-[#A78B71] text-sky-400 cursor-pointer transition">
+                  更換影片
+                </label>
+              </div>
+              <button type="button" onclick="openWorkspaceAndScroll()" class="px-5 py-2 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white font-bold text-xs sm:text-sm transition shadow-lg shadow-[#6F5849]/25">
+                開始切割並轉 APNG (40格)
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              提示：拖曳 <span class="text-line font-semibold">7 條綠色垂直線</span> 與 <span class="text-sky-400 font-semibold">4 條藍色水平線</span> 微調切割；拖曳 <span class="text-orange-400 font-semibold">橘色外圍框</span> 可閃避 Flow 影片邊緣裁切或黑邊。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Steps Guide Card (Right 5 cols) -->
+      <div id="stepsGuideCard" class="lg:col-span-5 bg-surface-card rounded-2xl border border-[#A78B71] p-5 sm:p-6">
+        <h2 class="text-lg font-bold text-white border-b border-[#A78B71] pb-3 mb-4">
+          【動態表情貼自動化助手 步驟說明】
+        </h2>
+
+        <div class="space-y-4 text-sm">
+          <div>
+            <h3 class="text-orange-400 font-bold text-base mb-1">Step 1：生出 8×5 底圖，再用 Flow 讓它動起來！</h3>
+            <p class="text-slate-300 leading-relaxed">
+              使用下方
+              <a href="#promptMaster" class="text-sky-400 hover:underline font-semibold">【AI 提示詞大師】</a>
+              ：先複製 <b>① Gemini 靜態底圖 Prompt</b>（16:9 含安全綠幕邊距），再複製 <b>② Google Flow 固定鏡頭 Prompt</b> 轉出 `.mp4`。
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-orange-400 font-bold text-base mb-1">Step 2：上傳影片，拖曳格線對齊 40 格</h3>
+            <p class="text-slate-300 leading-relaxed text-xs sm:text-sm">
+              拖動時間軸觀察不同秒數的角色動作是否壓線；微調綠色/藍色內格線與橘色外框線避開切邊。
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-orange-400 font-bold text-base mb-2">Step 3：設定 APNG 規範並一鍵轉檔！</h3>
+            <div class="space-y-2">
+              <div class="bg-surface-input rounded-xl border border-[#A78B71] p-3">
+                <p class="font-semibold text-white text-xs sm:text-sm">① 總播放時間防呆（≤ 4 秒）</p>
+                <p class="text-xs text-slate-400 mt-0.5">單次播放秒數（1–4s）× 重複次數（1–4次）不可超過 4 秒，畫格數限制 5–20 格、單檔 &lt; 300KB（無需 main.png）。</p>
+              </div>
+              <div class="bg-surface-input rounded-xl border border-[#A78B71] p-3">
+                <p class="font-semibold text-white text-xs sm:text-sm">② 選擇 tab 封面圖 &amp; 起始編號</p>
+                <p class="text-xs text-slate-400 mt-0.5">點擊卡片下方的「設為 Tab」指定 `tab.png`（96×74 px）；第二組表情貼起始編號可改為 <span class="text-orange-400 font-bold">41</span>。</p>
+              </div>
+              <div class="bg-surface-input rounded-xl border border-[#A78B71] p-3">
+                <p class="font-semibold text-white text-xs sm:text-sm">③ 選擇全部自動置中</p>
+                <p class="text-xs text-slate-400 mt-0.5">跨全時段統一 40 格比例並安全放大，輸出符合 LINE 官方 <span class="text-sky-400 font-mono">180 × 180 px</span> 動態表情貼。</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-orange-400 font-bold text-base mb-1">Step 4：下載 ZIP 到 LINE Creators Market 上架</h3>
+            <p class="text-slate-300 text-xs sm:text-sm">
+              打開
+              <a href="https://creator.line.me/zh-hant/" target="_blank" rel="noopener" class="text-sky-400 underline hover:text-sky-300 font-medium">LINE Creators Market</a>
+              直接上傳整包 ZIP（40 張透明動態 `.png` + `tab.png`）即可！
+            </p>
+          </div>
+
+          <p class="text-xs text-slate-500 italic pt-3 border-t border-[#A78B71]">
+            提醒：純前端運算，所有影片與表情貼皆於您的瀏覽器本機處理，不會上傳至任何伺服器。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Processed APNG Workspace Section -->
+    <section id="workspaceSection" class="hidden bg-surface-card rounded-2xl border border-[#A78B71] p-6 space-y-5">
+      <div class="flex flex-col gap-4 border-b border-[#A78B71] pb-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <span class="text-orange-400">●</span> 8×5 動態切圖、去背與 APNG 轉檔預覽工作區 <span class="text-sm font-normal text-sky-400">(單格輸出 180 × 180 px，共 40 張)</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-1" id="videoMetaText">已載入影片（單格輸出 180 × 180 px 透明 APNG）</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-surface-input border border-orange-500/30 text-slate-300">
+              <span>目前封面 (tab.png)：</span>
+              <span id="activeTabBadge" class="text-orange-400 font-mono font-bold">#01</span>
+            </div>
+            <div id="durationRuleBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 self-start">
+              <span>✓ 總播放時間：2 秒 × 2 次 = 4 秒（符合 LINE ≤ 4 秒規範）</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 1: Chroma Key Controls -->
+        <div class="bg-surface-input p-3.5 rounded-xl border border-[#A78B71] flex flex-wrap items-center gap-4 text-xs">
+          <span class="text-slate-400 font-bold uppercase tracking-wider">綠幕去背：</span>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="enableChromaKey" checked class="accent-[#A78B71] w-4 h-4 rounded" />
+            <span class="text-slate-200 font-medium">啟用去背</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">目標色：</span>
+            <input type="color" id="keyColorPicker" value="#00ff00" class="w-7 h-6 rounded cursor-pointer border border-[#A78B71] bg-transparent" />
+            <span id="keyColorHex" class="font-mono text-white">#00FF00</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">容錯值：</span>
+            <input type="range" id="toleranceSlider" min="20" max="150" value="85" class="w-24 accent-[#A78B71]" />
+            <span id="toleranceValue" class="text-white font-mono w-7 text-right">85</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">邊緣柔化：</span>
+            <input type="range" id="smoothnessSlider" min="0" max="50" value="15" class="w-24 accent-[#A78B71]" />
+            <span id="smoothnessValue" class="text-white font-mono w-7 text-right">15</span>
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="enableDespill" checked class="accent-[#A78B71] w-4 h-4 rounded" />
+            <span class="text-slate-200 font-medium">溢色去除 (Despill)</span>
+          </label>
+        </div>
+
+        <!-- Row 2: LINE Animated Emoji APNG Spec Controls -->
+        <div class="bg-surface-input p-3.5 rounded-xl border border-[#A78B71] flex flex-wrap items-center gap-4 text-xs">
+          <span class="text-slate-400 font-bold uppercase tracking-wider">APNG 規範：</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">擷取起點：</span>
+            <input type="number" id="captureStartInput" min="0" step="0.1" value="0" class="w-16 bg-surface-card border border-[#A78B71] rounded px-2 py-1 text-white font-mono text-center" />
+            <span class="text-slate-400">s</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">單次秒數：</span>
+            <select id="playDurationSelect" class="bg-surface-card border border-[#A78B71] rounded px-2 py-1 text-white font-medium">
+              <option value="1">1 秒</option>
+              <option value="2" selected>2 秒</option>
+              <option value="3">3 秒</option>
+              <option value="4">4 秒</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">重複次數：</span>
+            <select id="loopCountSelect" class="bg-surface-card border border-[#A78B71] rounded px-2 py-1 text-white font-medium">
+              <option value="1">1 次</option>
+              <option value="2" selected>2 次</option>
+              <option value="3">3 次</option>
+              <option value="4">4 次</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">畫格數：</span>
+            <input type="range" id="frameCountSlider" min="5" max="20" value="10" class="w-24 accent-[#A78B71]" />
+            <span id="frameCountValue" class="text-white font-mono w-10">10 格</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">色彩壓縮 (cnum)：</span>
+            <select id="colorNumSelect" class="bg-surface-card border border-[#A78B71] rounded px-2 py-1 text-white font-medium">
+              <option value="0">0 (無損/較大)</option>
+              <option value="256">256 色</option>
+              <option value="128" selected>128 色 (推薦)</option>
+              <option value="64">64 色 (極小)</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-slate-400">起始編號：</span>
+            <input type="number" id="startIndexInput" min="1" max="960" value="1" class="w-16 bg-surface-card border border-[#A78B71] rounded px-2 py-1 text-orange-400 font-mono font-bold text-center" />
+          </div>
+        </div>
+
+        <!-- Action Buttons & Progress Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="reapplyKeyBtn" onclick="previewStaticCut40()" class="px-4 py-2.5 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-[#6F5849]/20">
+              重新套用去背
+            </button>
+            <button type="button" id="autoCenterBtn" onclick="toggleAutoCenter()" class="px-4 py-2.5 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-[#6F5849]/20">
+              全部自動置中
+            </button>
+            <button type="button" id="generateApngBtn" onclick="generateAllAnimatedEmojis()" class="px-5 py-2.5 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-[#6F5849]/20 disabled:opacity-50 disabled:cursor-not-allowed">
+              開始轉檔產生 40 張 APNG
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" onclick="downloadAllZip()" class="px-5 py-2.5 rounded-xl bg-[#6F5849] hover:bg-[#A78B71] text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-[#6F5849]/20">
+              下載完整 ZIP (40+1張)
+            </button>
+            <button type="button" id="reuploadBtn" onclick="resetToUploadView()" class="px-4 py-2.5 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-[#6F5849]/25">
+              重新上傳
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div id="progressContainer" class="hidden space-y-1.5 bg-surface-input p-3 rounded-xl border border-[#A78B71]">
+          <div class="flex justify-between text-xs font-medium">
+            <span id="progressLabel" class="text-slate-300">準備處理中...</span>
+            <span id="progressPercent" class="font-mono text-orange-400 font-bold">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-surface-card rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-[#6F5849] rounded-full transition-all duration-150" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 40 Animated Emoji Cards Grid (8 columns on desktop) -->
+      <div id="emojisGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3"></div>
+    </section>
+
+    <!-- AI Prompt Master Section (Dual Tabs: Gemini 8x5 & Google Flow Fixed Camera) -->
+    <section id="promptMaster" class="bg-surface-card rounded-2xl border border-[#A78B71] p-6 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#A78B71] pb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-[#E5BF89] text-orange-400 flex items-center justify-center border border-[#A78B71]">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path>
+            </svg>
+          </div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <span>AI 提示詞大師（靜態底圖＋動態影片）</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-400/30">8×5 / 40 格</span>
+          </h2>
+        </div>
+
+        <!-- Tabs Switcher -->
+        <div class="flex items-center gap-2 bg-surface-input p-1 rounded-xl border border-[#A78B71]">
+          <button type="button" id="promptTabGemini" onclick="switchPromptTab('gemini')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#A78B71] text-white transition shadow-md">
+            ① Gemini 靜態底圖 (8×5)
+          </button>
+          <button type="button" id="promptTabFlow" onclick="switchPromptTab('flow')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition">
+            ② Google Flow 固定鏡頭
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB A: Gemini 8x5 Base Sheet -->
+      <div id="promptPanelGemini">
+        <!-- 第一區：基礎設定區卡片 -->
+        <div class="bg-[#E5BF89] rounded-2xl border border-[#A78B71] p-5 sm:p-6 shadow-inner">
+          <!-- 1. 內容模式選擇 -->
+          <div class="space-y-2.5 pb-4">
+            <h3 class="text-sm font-bold text-white">1. 內容模式選擇：</h3>
+            <div id="modeButtons" class="flex flex-wrap gap-2.5"></div>
+          </div>
+
+          <div style="border-top: 1px solid #A78B71;"></div>
+
+          <!-- 2. 設定角色來源 -->
+          <div id="sourceSection" class="py-4 space-y-2.5 transition-opacity duration-200">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">2. 設定角色來源：</h3>
+              <span id="sourceDisabledHint" class="hidden text-xs text-slate-500">（「純文字大字」模式無需設定角色）</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div id="sourceButtons" class="flex flex-wrap gap-2.5"></div>
+              <input id="customCharacterInput" type="text" placeholder="請輸入自訂角色描述（例：戴眼鏡的圓滾滾橘貓、綁雙馬尾的可愛女孩）" class="hidden flex-1 min-w-[260px] bg-surface-card border border-[#A78B71] rounded-xl px-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#6F5849]" />
+            </div>
+          </div>
+
+          <div style="border-top: 1px solid #A78B71;"></div>
+
+          <!-- 3. 選擇主題內容 -->
+          <div class="py-4 space-y-2.5">
+            <h3 class="text-sm font-bold text-white">3. 選擇主題內容：</h3>
+            <div id="themeButtons" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div style="border-top: 1px solid #A78B71;"></div>
+
+          <!-- 4. 配色風格 -->
+          <div class="py-4 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-bold text-white">4. 配色風格：</h3>
+              <span class="text-[11px] text-slate-400">（自動強化色彩層次並鎖定防綠幕溢色規範）</span>
+            </div>
+            <div id="paletteButtons" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div style="border-top: 1px solid #A78B71;"></div>
+
+          <!-- 5. 選擇畫風 -->
+          <div class="pt-4 space-y-2.5">
+            <h3 class="text-sm font-bold text-white">5. 選擇畫風：</h3>
+            <div id="styleButtons" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- 第二區：細節微調區雙欄（加高 8 行） -->
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="flex flex-col">
+            <label for="phrasesInput" class="block text-sm font-bold text-orange-400 mb-2">
+              貼圖文字內容 <span id="phraseCountBadge" class="text-xs font-semibold text-emerald-400">(已填 40 / 40 句)</span>
+              <span class="text-xs font-normal text-slate-400 ml-1">以頓號或逗號分隔，建議 1～3 字簡短有力，可修改</span>
+            </label>
+            <textarea
+              id="phrasesInput"
+              rows="8"
+              placeholder="請輸入 40 句自訂表情貼短語，以頓號或逗號分隔..."
+              class="editable-orange-box w-full h-56 bg-[#E5BF89] rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-200 placeholder-slate-500 resize-y"
+            ></textarea>
+          </div>
+          <div class="flex flex-col">
+            <label for="expressionsInput" class="block text-sm font-bold text-orange-400 mb-2">
+              表情動作參考 <span class="text-xs text-slate-400 font-normal">(8 行結構對照 40 格排序，同步連動 Flow 動態，可修改)</span>
+            </label>
+            <textarea
+              id="expressionsInput"
+              rows="8"
+              class="editable-orange-box w-full h-56 bg-[#E5BF89] rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-200 placeholder-slate-500 resize-y"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="my-6" style="border-top: 1px solid #A78B71;"></div>
+
+        <!-- 第三區：最終產出區 -->
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-orange-400 font-bold text-sm sm:text-base">✅ 40 格動態底圖集｜Gemini Prompt 建議 (16:9 防裁切版)</div>
+              <span class="text-xs text-orange-400">橘色標記為動態可變欄位</span>
+            </div>
+            <div id="promptPreviewGemini" class="bg-[#6F5849] border border-[#6F5849] rounded-xl p-5 max-h-[380px] overflow-y-auto text-xs sm:text-sm leading-relaxed font-mono whitespace-pre-wrap text-slate-300"></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2">
+            <a href="https://gemini.google.com/" target="_blank" rel="noopener" class="px-6 py-3 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white font-bold text-sm text-center transition shadow-lg shadow-[#6F5849]/20">
+              前往 Gemini 生底圖
+            </a>
+            <button type="button" id="copyGeminiBtn" onclick="copyGeminiPrompt()" class="px-6 py-3 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-[#6F5849]/25">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+              <span>複製 Gemini 底圖 Prompt</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB B: Google Flow Fixed Camera Video Prompt -->
+      <div id="promptPanelFlow" class="hidden space-y-6">
+        <div class="bg-[#E5BF89] rounded-2xl border border-[#A78B71] p-5 space-y-3">
+          <h3 class="text-sm font-bold text-white">選擇動態強度（點擊即時更新提示詞，自動帶入您的 8×5 動作指令）：</h3>
+          <div id="motionButtons" class="flex flex-wrap gap-2.5"></div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-purple-400 font-bold text-sm sm:text-base">🎬 Google Flow 固定鏡頭 Prompt（8×5 專用・防放大、防偏移、防上下裁切）</div>
+          <div id="promptPreviewFlow" class="bg-[#6F5849] border border-[#6F5849] rounded-xl p-5 max-h-[380px] overflow-y-auto text-xs sm:text-sm leading-relaxed font-mono whitespace-pre-wrap text-slate-300"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 pt-2">
+          <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener" class="px-6 py-3 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-white font-bold text-sm text-center transition shadow-lg shadow-[#6F5849]/20">
+            前往 Google Flow 生成影片
+          </a>
+          <button type="button" id="copyFlowBtn" onclick="copyFlowPrompt()" class="px-6 py-3 rounded-xl bg-[#A78B71] hover:bg-[#6F5849] text-slate-900 font-bold text-sm flex items-center justify-center gap-2 transition shadow-lg">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+            <span>複製 Flow 動態 Prompt</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Troubleshooting & Fix Prompts (3 Columns) -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-surface-card rounded-2xl border border-[#A78B71] p-5 flex flex-col justify-between gap-3">
+        <div>
+          <p class="font-bold text-amber-300 text-sm mb-1">狀況 1：Flow 生成時上下綠背內縮、比例非 16:9 或非 8×5</p>
+          <p class="text-xs text-slate-400 leading-relaxed">底圖比例改為 16:9（2560×1440 px）排列 8 欄 × 5 列，並在四周保留 12%～15% 純 `#00FF00` 綠幕安全邊距，避免轉為影片時上下排角色被裁切。</p>
+        </div>
+        <button type="button" onclick="copyFixPrompt('margin')" class="self-start px-3 py-1.5 rounded-lg bg-[#A78B71] hover:bg-[#6F5849] border border-[#6F5849] text-white text-xs font-medium transition">複製邊距修正指令</button>
+      </div>
+      <div class="bg-surface-card rounded-2xl border border-[#A78B71] p-5 flex flex-col justify-between gap-3">
+        <div>
+          <p class="font-bold text-amber-300 text-sm mb-1">狀況 2：背景跟著放大偏移、鏡頭晃動或跨格重疊</p>
+          <p class="text-xs text-slate-400 leading-relaxed">在 Flow 加入 `static locked camera, zero zoom, zero pan`，鎖定 8×5 網格座標並限制動作在各自格線內循環。</p>
+        </div>
+        <button type="button" onclick="copyFixPrompt('camera')" class="self-start px-3 py-1.5 rounded-lg bg-[#A78B71] hover:bg-[#6F5849] border border-[#6F5849] text-white text-xs font-medium transition">複製固定鏡頭指令</button>
+      </div>
+      <div class="bg-surface-card rounded-2xl border border-[#A78B71] p-5 flex flex-col justify-between gap-3">
+        <div>
+          <p class="font-bold text-amber-300 text-sm mb-1">狀況 3：去背殘留綠邊或 APNG 超過 300KB</p>
+          <p class="text-xs text-slate-400 leading-relaxed">底圖加厚白色貼紙外框防溢色；轉檔時將「畫格數」調降至 8～12 格、色彩壓縮設為 128 色或 64 色（系統超過 300KB 亦會自動降色壓縮）。</p>
+        </div>
+        <button type="button" onclick="copyFixPrompt('spill')" class="self-start px-3 py-1.5 rounded-lg bg-[#A78B71] hover:bg-[#6F5849] border border-[#6F5849] text-white text-xs font-medium transition">複製加厚白邊指令</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-[1600px] mx-auto px-4 mt-12 text-center text-xs text-slate-500 space-y-1">
+    <p>© 2027 安賽爾's日常筆記 | LINE Animated Emoji Factory</p>
+    <p>完全於瀏覽器本地運算・支援 LINE Creators Market 動態表情貼 APNG 官方規範 (180×180 px / &lt;300KB)</p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. State & Complete Data Definitions (17 Themes × 40 Phrases + 5 Palettes + 8 Styles + 3 Motions)
+    // =========================================================================
+    const MODES = ['主角 + 文字', '只要主角', '純文字大字'];
+    const SOURCES = ['參考上傳圖', '自訂角色'];
+
+    const MOTIONS = {
+      '溫和微動': 'subtle gentle breathing, soft blinking eyes, slight rhythmic head nod, gentle hand wave, calm cute micro-expressions',
+      '活潑彈跳': 'cheerful lively bounce, playful winking, energetic hand waving, bouncy typography pulse, joyful micro-animations strictly inside each cell',
+      '情緒波動': 'expressive animated character reactions (blushing cheeks, laughing bounce, tiny sweat drop, floating mini hearts and sparkles) strictly confined inside each cell'
+    };
+
+    const PALETTES = {
+      '鮮豔亮麗 (LINE標準)': {
+        desc: '高飽和度、色彩鮮明、對比度高，典型 LINE 表情貼活力配色（暖橘、亮黃、珊瑚紅、天空藍與薰衣草紫），在聊天室小縮圖中極度醒目。',
+        en: 'Vibrant high-saturation LINE emoji palette with punchy contrast (coral red, warm yellow, tangerine orange, sky blue, lavender purple); strictly NO green, cyan, lime, or teal.'
+      },
+      '柔和溫暖 (莫蘭迪)': {
+        desc: '低飽和莫蘭迪奶油暖色調（乾燥玫瑰粉、燕麥奶茶、奶油蜜桃、霧霾藍與丁香紫），溫柔耐看、質感細膩。',
+        en: 'Soft warm Morandi pastel palette (dusty rose pink, oat milk tea, cream peach, muted dusty blue, lilac); strictly NO green, cyan, lime, or teal.'
+      },
+      '清爽冷色': {
+        desc: '通透乾淨的日系清爽色調（晴空藍、冰川藍、長春花紫、雲朵白與暖杏色點綴），嚴格避開任何綠/青/藍綠色系以防綠幕溢色。',
+        en: 'Crisp cool airy palette (clear sky blue, periwinkle, soft indigo, cloud white, warm apricot accent); strictly NO green, cyan, aqua, lime, or teal.'
+      },
+      '復古昭和': {
+        desc: '懷舊昭和喫茶店暖色系（焦糖布丁黃、復古磚紅、可可深棕、奶油白與琥珀橘），帶有溫暖膠片氛圍。',
+        en: 'Retro Showa cafe warm palette (caramel pudding yellow, vintage brick red, warm cocoa brown, cream white, amber orange); strictly NO green, cyan, lime, or teal.'
+      },
+      '夢幻粉嫩': {
+        desc: '少女心馬卡龍夢幻粉嫩色系（櫻花粉、蜜桃橘、香芋紫、檸檬奶油黃與珍珠白），甜美可愛、柔和發光感。',
+        en: 'Dreamy macaron pastel palette (cherry blossom pink, peach orange, taro purple, lemon cream yellow, pearl white); strictly NO green, cyan, lime, or teal.'
+      }
+    };
+
+    const THEMES = {
+      '日常用語': {
+        phrases: '早安、晚安、謝謝、不客氣、抱歉、好的、收到、拜託、辛苦了、OK、等等、沒事、Bye、Yes、No、Hi、Thx、加油、恭喜、讚啦、哈哈、嘻嘻、嗚嗚、唉唷、哼、咦、喔喔、嗯嗯、嘿嘿、哇賽、快來、走囉、乖乖、超棒、頭暈、好累、好忙、好閒、想睡、愛你',
+        actions: 'Row 1: 1.揮手早安、2.蓋被晚安、3.鞠躬謝謝、4.微笑擺手、5.雙手合十抱歉\nRow 2: 6.點頭比OK、7.敬禮收到、8.眨眼拜託、9.遞毛巾辛苦了、10.比大OK手勢\nRow 3: 11.伸手喊等等、12.拍胸脯沒事、13.轉身揮手Bye、14.握拳Yes、15.雙手叉叉No\nRow 4: 16.探頭喊Hi、17.比愛心Thx、18.舉雙手加油、19.撒花恭喜、20.雙手比讚\nRow 5: 21.捧腹大笑、22.偷笑嘻嘻、23.大哭噴淚、24.扶額唉唷、25.鼓腮生氣哼\nRow 6: 26.歪頭疑惑咦、27.張嘴驚訝喔、28.頻頻點頭嗯、29.賊笑嘿嘿、30.星星眼哇賽\nRow 7: 31.招手快來、32.小跑步走囉、33.摸頭乖乖、34.比大拇指超棒、35.轉圈頭暈\nRow 8: 36.趴地好累、37.滿頭大汗好忙、38.喝茶好閒、39.打哈欠想睡、40.抱大愛心愛你'
+      },
+      '打招呼': {
+        phrases: '哈囉、早安呀、午安、晚安、嗨起來、好久不見、在嗎、歡迎、剛醒、睡了沒、出門囉、到家了、先走了、掰掰、晚點聊、回見、幸會、今天好嗎、最近如何、想你了、安安、早呀、來囉、出現、閃現、路過、報到、打卡、集合、開聊、敲門、探頭、揮揮手、鞠躬、抱抱、擊掌、點頭、微笑、眨眼、比心',
+        actions: 'Row 1: 1.熱情揮手、2.伸懶腰早安、3.端午餐午安、4.戴睡帽晚安、5.舉螢光棒嗨\nRow 2: 6.驚喜張開雙臂、7.敲螢幕問在嗎、8.張開雙手歡迎、9.揉眼睛剛醒、10.拿枕頭問睡了沒\nRow 3: 11.背包包出門、12.開門到家了、13.揮手先走了、14.跳起來掰掰、15.比電話手勢\nRow 4: 16.微笑點頭回見、17.紳士鞠躬幸會、18.歪頭問好嗎、19.托腮問最近如何、20.抱愛心想你了\nRow 5: 21.比YA安安、22.喝咖啡早呀、23.小跑步來囉、24.閃亮登場出現、25.煙霧特效閃現\nRow 6: 26.吹口哨路過、27.舉手報到、28.拿打卡鐘打卡、29.吹哨子集合、30.拿麥克風開聊\nRow 7: 31.敲門咚咚、32.從邊緣探頭、33.雙手揮揮、34.90度大鞠躬、35.張開雙臂抱抱\nRow 8: 36.跳躍擊掌、37.乖巧點頭、38.燦爛微笑、39.俏皮眨眼、40.手指比愛心'
+      },
+      '上班日常': {
+        phrases: '收到、了解、辛苦了、馬上處理、開會中、加班中、已讀、確認中、感謝支援、準時下班、請假中、摸魚一下、腦袋當機、心累、加油撐住、週一症候群、週末快樂、領薪水囉、老闆好、沒問題、馬上改、傳給你、等回覆、討論一下、筆記中、衝業績、喝咖啡、續命水、救命啊、崩潰中、靈魂出竅、放空、想下班、倒數中、自由啦、請核准、已送出、歸檔、結案、完美',
+        actions: 'Row 1: 1.敬禮收到、2.推眼鏡了解、3.遞咖啡辛苦了、4.瘋狂敲鍵盤、5.舉牌開會中\nRow 2: 6.黑眼圈加班、7.盯螢幕已讀、8.拿放大鏡確認、9.合掌感謝支援、10.光速衝出門\nRow 3: 11.戴墨鏡請假、12.偷喝珍奶摸魚、13.頭頂冒煙當機、14.趴桌心累、15.綁頭帶撐住\nRow 4: 16.石化週一症候群、17.撒花週末快樂、18.抱鈔票領薪水、19.畢恭畢敬老闆好、20.比OK沒問題\nRow 5: 21.拿橡皮擦馬上改、22.發射紙飛機、23.托腮等回覆、24.指白板討論、25.拿筆筆記中\nRow 6: 26.握拳衝業績、27.端馬克杯喝咖啡、28.抱特大杯續命水、29.舉白旗救命、30.抱頭崩潰\nRow 7: 31.靈魂飄出頭頂、32.雙眼無神放空、33.看手錶想下班、34.舉牌倒數中、35.張開雙臂自由啦\nRow 8: 36.遞文件請核准、37.按發送鍵已送出、38.抱資料夾歸檔、39.蓋印章結案、40.比大讚完美'
+      },
+      '常見回應': {
+        phrases: '好喔、OK、沒事、真的嗎、笑死、傻眼、太扯了、確實、同意、+1、讚啦、可以、不行、再看看、隨便、看你、沒錯、了解、等等我、好酷、是喔、蛤、不會吧、天啊、厲害、佩服、有道理、突破盲點、我也是、算了、隨緣、穩了、涼了、完蛋、救命、笑哭、比讚、鼓掌、點頭、搖頭',
+        actions: 'Row 1: 1.微笑點頭好喔、2.比OK手勢、3.揮手沒事、4.睜大眼真的嗎、5.拍桌笑死\nRow 2: 6.豆豆眼傻眼、7.下巴掉下來太扯、8.推眼鏡確實、9.舉手同意、10.舉牌+1\nRow 3: 11.雙手比讚啦、12.比圈圈可以、13.雙手打叉不行、14.托腮再看看、15.攤手隨便\nRow 4: 16.指著對方看你、17.指太陽穴沒錯、18.比手勢了解、19.伸手喊等等我、20.戴墨鏡好酷\nRow 5: 21.歪頭是喔、22.張嘴蛤一聲、23.抱頭不會吧、24.驚呼天啊、25.比大拇指厲害\nRow 6: 26.抱拳佩服、27.點頭有道理、28.燈泡亮起突破盲點、29.舉手我也是、30.揮手算了\nRow 7: 31.佛系合掌隨緣、32.比勝利穩了、33.吹冷風涼了、34.發抖完蛋、35.舉牌救命\nRow 8: 36.邊笑邊哭、37.單手比讚、38.熱烈鼓掌、39.頻頻點頭、40.快速搖頭'
+      },
+      '導遊帶團': {
+        phrases: '集合囉、準時出發、上車囉、注意安全、拍照時間、自由活動、這裡好美、往前走、跟緊我、吃飯時間、上廁所、買伴手禮、集合點見、辛苦大家、謝謝配合、天氣真好、行李拿好、出發囉、歡迎光臨、下次再見、點名囉、看這裡、笑一個、小心台階、帶傘喔、多喝水、護照拿好、準備登機、抵達囉、開吃啦、超好吃、買起來、退稅中、上遊覽車、休息站、出發下一站、開心旅遊、平安回家、感謝大家、讚啦',
+        actions: 'Row 1: 1.舉導遊旗集合、2.看手錶準時出發、3.指車門上車囉、4.舉安全牌注意安全、5.拿相機拍照時間\nRow 2: 6.張開雙手自由活動、7.星星眼這裡好美、8.揮旗往前走、9.招手跟緊我、10.拿刀叉吃飯時間\nRow 3: 11.指方向上廁所、12.提滿購物袋買伴手禮、13.指地圖集合點見、14.鞠躬辛苦大家、15.合掌謝謝配合\nRow 4: 16.戴太陽眼鏡天氣真好、17.推行李箱行李拿好、18.跨大步出發囉、19.揮手歡迎光臨、20.揮手道別下次再見\nRow 5: 21.拿點名板點名囉、22.指鏡頭看這裡、23.比YA笑一個、24.指地上小心台階、25.撐小傘帶傘喔\nRow 6: 26.拿水壺多喝水、27.拿護照護照拿好、28.推行李準備登機、29.歡呼抵達囉、30.端美食開吃啦\nRow 7: 31.豎大拇指超好吃、32.舉牌買起來、33.拿收據退稅中、34.揮旗上遊覽車、35.喝咖啡休息站\nRow 8: 36.指前方出發下一站、37.跳躍開心旅遊、38.比愛心平安回家、39.深深鞠躬感謝大家、40.雙手比讚啦'
+      },
+      '團購專用': {
+        phrases: '開團囉、+1、收單、已匯款、已填單、限時優惠、搶購中、最後機會、缺貨中、到貨囉、超好用、大推、買起來、快點喊、免運費、出貨了、感謝支持、回購、已私訊、數量有限、+2、+3、包色、已登記、對帳中、補貨到、秒殺、甜甜價、團購價、最後五組、登記截止、寄出囉、請收件、開箱啦、好評不斷、許願成功、加開一團、已轉帳、麻煩確認、謝謝團主',
+        actions: 'Row 1: 1.敲鑼開團囉、2.舉牌+1、3.蓋章收單、4.拿存摺已匯款、5.寫表單已填單\nRow 2: 6.舉特價牌限時優惠、7.奔跑搶購中、8.舉牌最後機會、9.哭哭缺貨中、10.抱紙箱到貨囉\nRow 3: 11.星星眼超好用、12.雙手大推、13.揮手買起來、14.拿大聲公快點喊、15.舉牌免運費\nRow 4: 16.推推車出貨了、17.鞠躬感謝支持、18.舉牌回購、19.滑手機已私訊、20.舉牌數量有限\nRow 5: 21.舉牌+2、22.舉牌+3、23.抱一堆商品包色、24.打勾已登記、25.拿計算機對帳中\nRow 6: 26.搬箱子補貨到、27.閃電特效秒殺、28.比愛心甜甜價、29.舉牌團購價、30.比五手勢最後五組\nRow 7: 31.舉紅牌登記截止、32.騎車寄出囉、33.按門鈴請收件、34.打開箱子開箱啦、35.比讚好評不斷\nRow 8: 36.雙手合十許願成功、37.歡呼加開一團、38.按手機已轉帳、39.微笑麻煩確認、40.比愛心謝謝團主'
+      },
+      '超商社群': {
+        phrases: '有貨嗎、幫留一個、寄出了、已取貨、集點中、買一送一、咖啡時間、宵夜時間、微波一下、特價中、限量版、超划算、排隊中、刷載具、要袋子嗎、謝謝光臨、馬上來、今日限定、完售、補貨中、店長推薦、新上市、友善食光、珍食打折、冰拿鐵、熱美式、霜淇淋、茶葉蛋、關東煮、飯糰、便當、寄杯、兌換券、點數加倍、周末五六日、會員專屬、已留貨、請取貨、超好吃、回購率高',
+        actions: 'Row 1: 1.探頭問有貨嗎、2.舉手幫留一個、3.抱包裹寄出了、4.抱紙箱已取貨、5.貼貼紙集點中\nRow 2: 6.舉牌買一送一、7.端咖啡咖啡時間、8.拿泡麵宵夜時間、9.按微波爐微波一下、10.指價格牌特價中\nRow 3: 11.捧發光商品限量版、12.比讚超划算、13.乖乖排隊中、14.亮手機條碼刷載具、15.拿購物袋要袋子嗎\nRow 4: 16.鞠躬謝謝光臨、17.小跑步馬上來、18.舉牌今日限定、19.舉牌完售、20.推推車補貨中\nRow 5: 21.比大拇指店長推薦、22.亮閃閃新上市、23.貼折價貼紙友善食光、24.歡呼珍食打折、25.拿冰咖啡冰拿鐵\nRow 6: 26.捧熱咖啡熱美式、27.拿甜筒霜淇淋、28.拿茶葉蛋、29.端關東煮、30.拿三角飯糰\nRow 7: 31.端便當、32.拿咖啡券寄杯、33.亮手機兌換券、34.歡呼點數加倍、35.舉牌周末五六日\nRow 8: 36.戴皇冠會員專屬、37.貼便條紙已留貨、38.招手請取貨、39.幸福臉超好吃、40.比愛心回購率高'
+      },
+      '情侶放閃': {
+        phrases: '想你了、愛你喔、抱抱、親親、早安寶貝、晚安寶貝、最喜歡你、你是我的、別生氣嘛、對不起嘛、陪我玩、吃飯了嗎、快點回家、好想見你、牽手手、你是豬嗎、笨蛋、謝謝你、幸福、永遠在一起、么么噠、比心、撒嬌、蹭蹭、摸摸頭、背背、餵食、約會去、看電影、逛街、買給你、聽你的、乖乖、不許看別人、吃醋了、哄哄我、超級愛、一輩子、心動、甜蜜蜜',
+        actions: 'Row 1: 1.托腮想你了、2.雙手比大愛心愛你喔、3.張開雙臂抱抱、4.嘟嘴飛吻親親、5.揮手早安寶貝\nRow 2: 6.蓋被晚安寶貝、7.冒愛心最喜歡你、8.指著對方你是我的、9.拉衣角別生氣嘛、10.可憐眼神對不起嘛\nRow 3: 11.搖晃手臂陪我玩、12.拿碗筷吃飯了嗎、13.看時鐘快點回家、14.眼眶泛淚好想見你、15.伸出小手牽手手\nRow 4: 16.戳臉頰你是豬嗎、17.吐舌頭笨蛋、18.幸福微笑謝謝你、19.冒粉紅泡泡幸福、20.勾小指永遠在一起\nRow 5: 21.飛吻么么噠、22.手指比心、23.打滾撒嬌、24.貼臉蹭蹭、25.伸手摸摸頭\nRow 6: 26.張開手要背背、27.拿湯匙餵食、28.打扮帥氣約會去、29.抱爆米花看電影、30.提購物袋逛街\nRow 7: 31.遞禮物買給你、32.乖巧點頭聽你的、33.比大拇指乖乖、34.遮眼睛不許看別人、35.鼓臉頰吃醋了\nRow 8: 36.伸手求抱哄哄我、37.眼冒愛心超級愛、38.戴戒指一輩子、39.捧胸口心動、40.吃糖果甜蜜蜜'
+      },
+      '萌寵生活': {
+        phrases: '罐罐時間、散步囉、餓了啦、摸摸我、陪我玩、好想睡、氣噗噗、裝無辜、翻肚肚、咬你喔、乖乖、好可愛、喵喵、汪汪、討拍拍、偷看你、拆家囉、無辜眼神、抱緊處理、發呆中、搖尾巴、呼嚕嚕、伸懶腰、打哈欠、舔毛毛、抓抓、追尾巴、藏零食、叼玩具、出門玩、回家啦、洗澡澡、吹毛毛、剪指甲、不想動、趴趴、坐好、握手、轉圈、最愛主人',
+        actions: 'Row 1: 1.敲空碗罐罐時間、2.叼牽繩散步囉、3.流口水餓了啦、4.蹭手心摸摸我、5.叼球球陪我玩\nRow 2: 6.瞇眼好想睡、7.炸毛氣噗噗、8.水汪汪大眼裝無辜、9.四腳朝天翻肚肚、10.張嘴咬你喔\nRow 3: 11.端正坐好乖乖、12.歪頭賣萌好可愛、13.舉貓爪喵喵、14.搖尾巴汪汪、15.伸頭討拍拍\nRow 4: 16.躲牆角偷看你、17.咬抱枕拆家囉、18.耳朵下垂無辜眼神、19.張開爪子抱緊處理、20.吐舌頭發呆中\nRow 5: 21.開心搖尾巴、22.閉眼享受呼嚕嚕、23.前腳伸長伸懶腰、24.張大嘴打哈欠、25.舔爪子舔毛毛\nRow 6: 26.抓貓抓板抓抓、27.轉圈追尾巴、28.抱小魚乾藏零食、29.咬玩偶叼玩具、30.興奮跳躍出門玩\nRow 7: 31.衝到門口回家啦、32.滿頭泡泡洗澡澡、33.毛炸開吹毛毛、34.驚恐縮腳剪指甲、35.融化攤平不想動\nRow 8: 36.下巴貼地趴趴、37.挺胸坐好、38.伸出一隻爪握手、39.原地轉圈、40.撲進懷裡最愛主人'
+      },
+      '家人互動篇': {
+        phrases: '吃飽沒、快回家、多穿點、注意安全、辛苦了、早點睡、別玩手機、媽媽說、爸爸說、零用錢、買菜去、煮飯了、真乖、愛你們、週末見、幫我拿、記得吃藥、天氣冷了、路上小心、晚安、到家報平安、別熬夜、多吃蔬菜、少喝飲料、帶外套、下雨帶傘、在忙嗎、有空打給我、想你們、煮好飯了、快來吃、真棒、加油喔、別太累、保重身體、收包裹、繳費了嗎、倒垃圾、掃地囉、家庭聚餐',
+        actions: 'Row 1: 1.端碗問吃飽沒、2.招手快回家、3.拿毛衣多穿點、4.叮嚀注意安全、5.拍拍肩辛苦了\nRow 2: 6.指時鐘早點睡、7.沒收手機別玩手機、8.叉腰媽媽說、9.推眼鏡爸爸說、10.伸手要零用錢\nRow 3: 11.提菜籃買菜去、12.拿鍋鏟煮飯了、13.摸頭真乖、14.比大愛心愛你們、15.揮手週末見\nRow 4: 16.指東西幫我拿、17.拿水杯記得吃藥、18.圍圍巾天氣冷了、19.揮手路上小心、20.蓋被子晚安\nRow 5: 21.拿手機到家報平安、22.關燈別熬夜、23.夾青菜多吃蔬菜、24.搖手少喝飲料、25.遞外套帶外套\nRow 6: 26.遞雨傘下雨帶傘、27.探頭在忙嗎、28.比電話手勢有空打給我、29.抱愛心想你們、30.端熱湯煮好飯了\nRow 7: 31.招手快來吃、32.比大讚真棒、33.握拳加油喔、34.遞茶水別太累、35.比愛心保重身體\nRow 8: 36.抱快遞箱收包裹、37.拿帳單繳費了嗎、38.提垃圾袋倒垃圾、39.拿掃把掃地囉、40.舉杯歡呼家庭聚餐'
+      },
+      '股票菜籃族': {
+        phrases: '漲停啦、跌停了、韭菜是我、歐印、抄底、停損、套牢中、發財了、賺爛了、綠油油、紅通通、看盤中、別賣飛、加碼、睡公園、財富自由、小賺一筆、驚險、準備起飛、等等再買、All in、融資、當沖、解套了、噴出、跳水、震盪、洗盤、主力來了、跟著買、好刺激、心臟病、賺便當錢、加菜囉、住套房、哭暈、笑開花、穩住、起飛囉、大獲全勝',
+        actions: 'Row 1: 1.放煙火漲停啦、2.被雷劈跌停了、3.頭長韭菜韭菜是我、4.推全部籌碼歐印、5.拿鏟子抄底\nRow 2: 6.忍痛切斷停損、7.被繩子綁住套牢中、8.抱金元寶發財了、9.躺鈔票堆賺爛了、10.臉色發綠綠油油\nRow 3: 11.滿臉通紅紅通通、12.緊盯螢幕看盤中、13.拉住火箭別賣飛、14.丟籌碼加碼、15.抱紙箱睡公園\nRow 4: 16.戴墨鏡財富自由、17.數鈔票小賺一筆、18.擦冷汗驚險、19.坐火箭準備起飛、20.按住手等等再買\nRow 5: 21.霸氣推籌碼All in、22.舉牌融資、23.光速按鍵盤當沖、24.掙脫繩索解套了、25.火箭衝天噴出\nRow 6: 26.高台跳水、27.坐雲霄飛車震盪、28.洗衣機洗盤、29.戴皇冠主力來了、30.舉手跟著買\nRow 7: 31.尖叫好刺激、32.捧胸口心臟病、33.端雞腿便當賺便當錢、34.端大龍蝦加菜囉、35.關在窗戶裡住套房\nRow 8: 36.趴地哭暈、37.頭頂開花笑開花、38.深呼吸穩住、39.張開雙臂起飛囉、40.舉獎盃大獲全勝'
+      },
+      '節日祝福': {
+        phrases: '新年快樂、恭喜發財、生日快樂、中秋快樂、端午安康、聖誕快樂、情人節快樂、母親節快樂、父親節快樂、元宵快樂、萬聖節快樂、天天開心、平安健康、心想事成、好運旺旺、步步高升、大吉大利、萬事如意、青春永駐、幸福滿滿、紅包拿來、財源廣進、年年有餘、團圓快樂、吃月餅、吃粽子、聖誕老人、送禮物、浪漫快樂、愛媽媽、愛爸爸、吃湯圓、不給糖就搗蛋、福氣滿滿、身體健康、學業進步、事業順利、好運連連、吉星高照、歡樂無限',
+        actions: 'Row 1: 1.放鞭炮新年快樂、2.抱金元寶恭喜發財、3.捧生日蛋糕生日快樂、4.賞月吃柚中秋快樂、5.划龍舟端午安康\nRow 2: 6.戴聖誕帽聖誕快樂、7.捧玫瑰花情人節快樂、8.送康乃馨母親節快樂、9.送領帶父親節快樂、10.提燈籠元宵快樂\nRow 3: 11.戴南瓜帽萬聖節快樂、12.燦爛大笑天天開心、13.捧蘋果平安健康、14.對流星許願心想事成、15.抱鳳梨好運旺旺\nRow 4: 16.爬樓梯步步高升、17.捧大橘子大吉大利、18.拿如意萬事如意、19.閃亮亮青春永駐、20.被愛心包圍幸福滿滿\nRow 5: 21.伸手紅包拿來、22.撒金幣財源廣進、23.抱大錦鯉年年有餘、24.圍圓桌團圓快樂、25.大口吃月餅\nRow 6: 26.吃肉粽、27.背禮物袋聖誕老人、28.遞禮物盒送禮物、29.冒愛心浪漫快樂、30.抱抱媽媽愛媽媽\nRow 7: 31.抱抱爸爸愛爸爸、32.端碗吃湯圓、33.拿南瓜桶不給糖就搗蛋、34.抱福字福氣滿滿、35.比肌肉身體健康\nRow 8: 36.戴學士帽學業進步、37.比大讚事業順利、38.轉幸運輪好運連連、39.頭頂星星吉星高照、40.撒彩帶歡樂無限'
+      },
+      '春夏秋冬': {
+        phrases: '春天來了、好熱喔、秋高氣爽、好冷喔、花開了、去海邊、落葉、下雪了、換季囉、注意保暖、避暑、賞花、吃冰囉、吹冷氣、喝熱茶、淋雨了、大太陽、微風徐徐、冬眠中、春天好眠、櫻花開、踏青去、流汗了、吃西瓜、颱風天、烤肉囉、賞楓葉、泡溫泉、穿羽絨衣、堆雪人、好涼爽、防曬喔、多補充水分、暖呼呼、冷颼颼、梅雨季、好天氣、看星星、野餐去、四季平安',
+        actions: 'Row 1: 1.蝴蝶飛舞春天來了、2.融化流汗好熱喔、3.張開雙臂秋高氣爽、4.發抖結冰好冷喔、5.頭頂開花花開了\nRow 2: 6.戴泳圈去海邊、7.接落葉、8.接雪花下雪了、9.整理衣服換季囉、10.圍圍巾注意保暖\nRow 3: 11.躲樹蔭避暑、12.拿相機賞花、13.吃刨冰吃冰囉、14.抱冷氣吹冷氣、15.捧熱茶喝熱茶\nRow 4: 16.變落湯雞淋雨了、17.戴墨鏡大太陽、18.閉眼享受微風徐徐、19.裹棉被冬眠中、20.打哈欠春天好眠\nRow 5: 21.淋櫻花雨櫻花開、22.背背包踏青去、23.擦汗流汗了、24.啃大西瓜吃西瓜、25.被風吹歪颱風天\nRow 6: 26.扇火烤肉囉、27.拿紅楓葉賞楓葉、28.頭頂毛巾泡溫泉、29.穿超厚穿羽絨衣、30.堆小雪人\nRow 7: 31.吹電風扇好涼爽、32.擦防曬防曬喔、33.喝大水壺多補充水分、34.抱暖暖包暖呼呼、35.縮成一團冷颼颼\nRow 8: 36.撐傘梅雨季、37.比YA好天氣、38.拿望遠鏡看星星、39.鋪野餐墊野餐去、40.合掌四季平安'
+      },
+      '時間與計畫': {
+        phrases: '現在嗎、晚點說、明天見、下週見、準時、遲到了、馬上到、計畫通、安排好了、沒空、有空、等一下、倒數中、超趕、慢慢來、來不及了、先記下來、改天約、確定嗎、出發、幾點了、早點到、塞車中、快到了、再五分鐘、準時集合、行程滿檔、放假啦、看行事曆、提醒我、別忘記、時間到、暫停一下、加速中、大功告成、完美計畫、就這樣定、隨時連絡、不見不散、期待見面',
+        actions: 'Row 1: 1.指手錶現在嗎、2.擺手晚點說、3.揮手明天見、4.指月曆下週見、5.比OK準時\nRow 2: 6.驚恐狂奔遲到了、7.飛奔馬上到、8.推眼鏡賊笑計畫通、9.打勾清單安排好了、10.雙手打叉沒空\nRow 3: 11.比YA有空、12.伸手等一下、13.拿計時器倒數中、14.滿頭大汗超趕、15.喝茶慢慢來\nRow 4: 16.抱頭尖叫來不及了、17.拿筆記本先記下來、18.揮手改天約、19.歪頭確定嗎、20.跨大步出發\nRow 5: 21.盯大時鐘幾點了、22.悠閒坐著早點到、23.握方向盤哭泣塞車中、24.探頭快到了、25.比五手勢再五分鐘\nRow 6: 26.舉旗準時集合、27.被行事曆淹沒行程滿檔、28.撒花放假啦、29.翻桌曆看行事曆、30.指腦袋提醒我\nRow 7: 31.打結綁手指別忘記、32.鬧鐘響時間到、33.比暫停手勢暫停一下、34.噴火加速中、35.比大讚大功告成\nRow 8: 36.比愛心完美計畫、37.蓋章就這樣定、38.拿手機隨時連絡、39.勾小指不見不散、40.星星眼期待見面'
+      },
+      '職場與金錢': {
+        phrases: '求加薪、發薪日、吃土中、省錢中、買單、AA制、請客、賺大錢、爆肝中、KPI、專案完成、報告好了、簽核中、好貴、超值、荷包失血、努力賺錢、下班自由、財運亨通、加油、存錢筒、剁手手、花光了、求贊助、老闆英明、業績長紅、升官發財、年終獎金、紅包滿滿、投資理財、精打細算、特價搶購、省下一筆、賺到了、荷包滿滿、數錢數到手軟、目標達成、衝刺中、辛苦有代價、財神到',
+        actions: 'Row 1: 1.舉牌求加薪、2.撒鈔票發薪日、3.拿湯匙挖土吃土中、4.抱豬公撲滿省錢中、5.霸氣刷卡買單\nRow 2: 6.拿計算機AA制、7.揮手請客、8.抱大金幣賺大錢、9.抱肝臟哭泣爆肝中、10.指長條圖KPI\nRow 3: 11.歡呼專案完成、12.雙手奉上報告好了、13.等蓋章簽核中、14.嚇到下巴掉好貴、15.比大讚超值\nRow 4: 16.錢包飛走荷包失血、17.揮汗搬磚努力賺錢、18.衝出辦公室下班自由、19.頭頂金元寶財運亨通、20.握拳加油\nRow 5: 21.投硬幣存錢筒、22.舉牌剁手手、23.倒空錢包花光了、24.伸手求贊助、25.鼓掌老闆英明\nRow 6: 26.箭頭向上業績長紅、27.戴官帽升官發財、28.抱大紅包年終獎金、29.紅包堆成山紅包滿滿、30.看走勢圖投資理財\nRow 7: 31.撥算盤精打細算、32.搶特價品特價搶購、33.比YA省下一筆、34.偷笑賺到了、35.錢包鼓鼓荷包滿滿\nRow 8: 36.數鈔票數錢數到手軟、37.射中靶心目標達成、38.向前衝衝刺中、39.微笑點頭辛苦有代價、40.財神爺造型財神到'
+      },
+      '健康與狀態': {
+        phrases: '喝水囉、早點睡、累癱了、元氣滿滿、感冒了、好痛、伸懶腰、去運動、吃藥囉、頭暈、想吐、放鬆一下、深呼吸、精神很好、好餓、吃太飽、過敏中、眼皮好重、需要咖啡、滿血復活、量體溫、戴口罩、看醫生、多休息、泡熱水澡、按摩一下、肩頸痠痛、拉筋、跑步去、重訓中、瑜珈時間、健康飲食、早睡早起、補眠中、活力十足、心跳加速、流鼻水、喉嚨痛、頭好痛、好多了',
+        actions: 'Row 1: 1.舉大水杯喝水囉、2.打哈欠早點睡、3.融化在地上累癱了、4.閃閃發光元氣滿滿、5.包棉被流鼻涕感冒了\nRow 2: 6.抱膝蓋哭好痛、7.高舉雙手伸懶腰、8.穿運動服去運動、9.拿藥包吃藥囉、10.頭頂轉圈頭暈\nRow 3: 11.摀嘴想吐、12.躺沙發放鬆一下、13.閉眼深呼吸、14.比肌肉精神很好、15.摸肚子咕嚕叫好餓\nRow 4: 16.肚子圓滾滾吃太飽、17.狂打噴嚏過敏中、18.撐眼皮眼皮好重、19.殭屍走路需要咖啡、20.電力100%滿血復活\nRow 5: 21.含體溫計量體溫、22.戴好口罩戴口罩、23.拿掛號單看醫生、24.躺床多休息、25.泡澡桶泡熱水澡\nRow 6: 26.搥肩膀按摩一下、27.扶脖子肩頸痠痛、28.劈腿拉筋、29.慢跑跑步去、30.舉啞鈴重訓中\nRow 7: 31.盤腿打坐瑜珈時間、32.吃沙拉健康飲食、33.太陽升起早睡早起、34.抱枕頭補眠中、35.跳躍活力十足\nRow 8: 36.捧胸口心跳加速、37.抽衛生紙流鼻水、38.摸喉嚨喉嚨痛、39.按太陽穴頭好痛、40.微笑比讚好多了'
+      },
+      '自訂內容': {
+        phrases: '',
+        actions: 'Row 1: 1.微笑揮手、2.比大愛心、3.比OK手勢、4.雙手比讚、5.開懷大笑\nRow 2: 6.驚訝張嘴、7.害羞臉紅、8.鞠躬感謝、9.握拳加油、10.點頭同意\nRow 3: 11.搖頭拒絕、12.攤手無奈、13.托腮思考、14.打哈欠想睡、15.噴淚大哭\nRow 4: 16.鼓腮生氣、17.飛吻、18.探頭偷看、19.跳躍歡呼、20.趴地累癱\nRow 5: 21.喝咖啡、22.吃美食、23.比YA勝利、24.敬禮收到、25.眨眼俏皮\nRow 6: 26.星星眼崇拜、27.冒冷汗緊張、28.頭暈轉圈、29.抱頭崩潰、30.放空發呆\nRow 7: 31.伸手喊等等、32.小跑步出發、33.撒花慶祝、34.鼓掌拍手、35.合掌拜託\nRow 8: 36.戴墨鏡耍酷、37.蓋被晚安、38.伸懶腰早安、39.招手快來、40.揮手掰掰'
+      }
+    };
+
+    const STYLES = {
+      '可愛 Q 版': '可愛 Q 版：可愛、活潑、2D 平面貼紙風格，線條乾淨俐落，表情誇張好辨識',
+      '照片級寫實': '照片級寫實：照片級寫實風格、精確的光影與立體細節呈現',
+      '3D 公仔': '3D 公仔：可愛盲盒 3D 公仔質感、柔和立體打光、平滑黏土材質',
+      '扁平插畫': '扁平插畫：現代簡約扁平向量插畫風格、色塊乾淨協調',
+      '童書繪本': '童書繪本：溫馨色鉛筆與粉彩手繪質感、充滿童趣與故事感',
+      '日系 Chibi': '日系 Chibi：日系二頭身 Q 版動漫風格、大眼表情豐富、線條細膩',
+      '復古像素': '復古像素：精緻 16-bit 復古像素藝術（Pixel Art）風格、懷舊可愛',
+      '吉卜力風': '吉卜力風：溫暖手繪動畫電影質感、柔和光影與自然細膩筆觸'
+    };
+
+    const CHECK_ICON_SVG = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"></path></svg>';
+
+    const state = {
+      mode: '主角 + 文字',
+      source: '參考上傳圖',
+      theme: '日常用語',
+      palette: '鮮豔亮麗 (LINE標準)',
+      style: '可愛 Q 版',
+      motion: '溫和微動',
+      expressions: THEMES['日常用語'].actions,
+      videoLoaded: false,
+      videoUrl: null,
+      eyedropperActive: false,
+      isProcessing: false,
+      isAutoCentered: false,
+      tabIndex: 0,
+      bounds: { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 },
+      gridX: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8], // 7 internal vertical lines (8 columns)
+      gridY: [1/5, 2/5, 3/5, 4/5],                // 4 internal horizontal lines (5 rows)
+      generatedEmojis: [],                        // 40 items: { fileNum, url, blob, sizeKB, isPreviewOnly, firstFrameCanvas }
+      stepStatuses: { 1: 'active', 2: 'pending', 3: 'pending', 4: 'pending' }
+    };
+
+    // =========================================================================
+    // 2. Dual-Column Height Sync & 4-Step Progress Indicator
+    // =========================================================================
+    function syncUploadCardHeight() {
+      const uploadCard = document.getElementById('uploadCard');
+      const stepsGuideCard = document.getElementById('stepsGuideCard');
+      if (!uploadCard || !stepsGuideCard) return;
+
+      if (window.innerWidth < 1024) {
+        uploadCard.style.minHeight = '';
+        return;
+      }
+
+      uploadCard.style.minHeight = '';
+      const rightHeight = Math.ceil(stepsGuideCard.getBoundingClientRect().height);
+      const leftNaturalHeight = Math.ceil(uploadCard.getBoundingClientRect().height);
+
+      if (!state.videoLoaded || leftNaturalHeight <= rightHeight) {
+        uploadCard.style.minHeight = `${rightHeight}px`;
+      } else {
+        uploadCard.style.minHeight = '';
+      }
+    }
+
+    function setStepStatus(stepNum, status) {
+      const badge = document.getElementById(`stepBadge${stepNum}`);
+      if (!badge) return;
+      const circle = badge.querySelector('.step-circle');
+      state.stepStatuses[stepNum] = status;
+
+      if (status === 'done') {
+        badge.className = 'flex items-center gap-1.5 text-orange-400 font-semibold transition-colors';
+        circle.className = 'step-circle w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold shadow-sm shadow-orange-500/30 transition-all';
+        circle.innerHTML = CHECK_ICON_SVG;
+      } else if (status === 'active') {
+        badge.className = 'flex items-center gap-1.5 text-white font-semibold transition-colors';
+        circle.className = 'step-circle w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs font-bold transition-all ring-2 ring-orange-400/40';
+        circle.textContent = String(stepNum);
+      } else {
+        badge.className = 'flex items-center gap-1.5 text-slate-400 font-medium transition-colors';
+        circle.className = 'step-circle w-6 h-6 rounded-full bg-slate-700 text-slate-300 flex items-center justify-center text-xs font-bold transition-all';
+        circle.textContent = String(stepNum);
+      }
+    }
+
+    function syncProgressSteps(stage) {
+      if (stage === 'init') {
+        setStepStatus(1, 'active');
+        setStepStatus(2, 'pending');
+        setStepStatus(3, 'pending');
+        setStepStatus(4, 'pending');
+      } else if (stage === 'uploaded') {
+        setStepStatus(1, 'done');
+        setStepStatus(2, 'active');
+        setStepStatus(3, 'pending');
+        setStepStatus(4, 'pending');
+      } else if (stage === 'workspace') {
+        setStepStatus(1, 'done');
+        setStepStatus(2, 'done');
+        setStepStatus(3, 'active');
+        setStepStatus(4, 'pending');
+      } else if (stage === 'apng_done') {
+        setStepStatus(1, 'done');
+        setStepStatus(2, 'done');
+        setStepStatus(3, 'done');
+        setStepStatus(4, 'active');
+      } else if (stage === 'zip_done') {
+        setStepStatus(1, 'done');
+        setStepStatus(2, 'done');
+        setStepStatus(3, 'done');
+        setStepStatus(4, 'done');
+      }
+
+      const line1 = document.getElementById('stepLine1');
+      const line2 = document.getElementById('stepLine2');
+      const line3 = document.getElementById('stepLine3');
+      if (line1) line1.className = `w-4 h-px transition-colors ${state.stepStatuses[1] === 'done' ? 'bg-orange-400' : 'bg-[#A78B71]'}`;
+      if (line2) line2.className = `w-4 h-px transition-colors ${state.stepStatuses[2] === 'done' ? 'bg-orange-400' : 'bg-[#A78B71]'}`;
+      if (line3) line3.className = `w-4 h-px transition-colors ${state.stepStatuses[3] === 'done' ? 'bg-orange-400' : 'bg-[#A78B71]'}`;
+    }
+
+    // =========================================================================
+    // 3. Initialization & UI Controls
+    // =========================================================================
+    function init() {
+      checkLibraries();
+      syncProgressSteps('init');
+
+      const stepsGuideCard = document.getElementById('stepsGuideCard');
+      if (typeof ResizeObserver !== 'undefined' && stepsGuideCard) {
+        const ro = new ResizeObserver(() => syncUploadCardHeight());
+        ro.observe(stepsGuideCard);
+      }
+      window.addEventListener('resize', syncUploadCardHeight);
+      window.addEventListener('load', syncUploadCardHeight);
+      syncUploadCardHeight();
+
+      function handleModeChange(val) {
+        state.mode = val;
+        renderButtons('modeButtons', MODES, state.mode, 'orange', handleModeChange);
+        updateSourceVisibility();
+        updateGeminiPromptPreview();
+      }
+      function handleSourceChange(val) {
+        state.source = val;
+        document.getElementById('customCharacterInput').classList.toggle('hidden', val !== '自訂角色');
+        renderButtons('sourceButtons', SOURCES, state.source, 'source', handleSourceChange);
+        updateGeminiPromptPreview();
+      }
+      function handleThemeChange(val) {
+        state.theme = val;
+        const phrasesEl = document.getElementById('phrasesInput');
+        const exprEl = document.getElementById('expressionsInput');
+        if (val === '自訂內容') {
+          phrasesEl.value = '';
+          exprEl.value = THEMES[val].actions;
+          state.expressions = THEMES[val].actions;
+          phrasesEl.focus();
+        } else {
+          phrasesEl.value = THEMES[val].phrases;
+          exprEl.value = THEMES[val].actions;
+          state.expressions = THEMES[val].actions;
+        }
+        renderButtons('themeButtons', Object.keys(THEMES), state.theme, 'blue', handleThemeChange);
+        updatePhraseCountBadge();
+        updateGeminiPromptPreview();
+        updateFlowPromptPreview();
+      }
+      function handlePaletteChange(val) {
+        state.palette = val;
+        renderButtons('paletteButtons', Object.keys(PALETTES), state.palette, 'pink', handlePaletteChange);
+        updateGeminiPromptPreview();
+      }
+      function handleStyleChange(val) {
+        state.style = val;
+        renderButtons('styleButtons', Object.keys(STYLES), state.style, 'purple', handleStyleChange);
+        updateGeminiPromptPreview();
+      }
+      function handleMotionChange(val) {
+        state.motion = val;
+        renderButtons('motionButtons', Object.keys(MOTIONS), state.motion, 'green', handleMotionChange);
+        updateFlowPromptPreview();
+      }
+
+      renderButtons('modeButtons', MODES, state.mode, 'orange', handleModeChange);
+      renderButtons('sourceButtons', SOURCES, state.source, 'source', handleSourceChange);
+      renderButtons('themeButtons', Object.keys(THEMES), state.theme, 'blue', handleThemeChange);
+      renderButtons('paletteButtons', Object.keys(PALETTES), state.palette, 'pink', handlePaletteChange);
+      renderButtons('styleButtons', Object.keys(STYLES), state.style, 'purple', handleStyleChange);
+      renderButtons('motionButtons', Object.keys(MOTIONS), state.motion, 'green', handleMotionChange);
+
+      document.getElementById('phrasesInput').value = THEMES[state.theme].phrases;
+      document.getElementById('expressionsInput').value = state.expressions;
+      updatePhraseCountBadge();
+      updateSourceVisibility();
+
+      document.getElementById('phrasesInput').addEventListener('input', () => {
+        updatePhraseCountBadge();
+        updateGeminiPromptPreview();
+      });
+      document.getElementById('expressionsInput').addEventListener('input', (e) => {
+        state.expressions = e.target.value;
+        updateGeminiPromptPreview();
+        updateFlowPromptPreview();
+      });
+      document.getElementById('customCharacterInput').addEventListener('input', updateGeminiPromptPreview);
+
+      // Sliders & Controls
+      document.getElementById('toleranceSlider').addEventListener('input', (e) => {
+        document.getElementById('toleranceValue').textContent = e.target.value;
+      });
+      document.getElementById('smoothnessSlider').addEventListener('input', (e) => {
+        document.getElementById('smoothnessValue').textContent = e.target.value;
+      });
+      document.getElementById('frameCountSlider').addEventListener('input', (e) => {
+        document.getElementById('frameCountValue').textContent = `${e.target.value} 格`;
+      });
+      document.getElementById('keyColorPicker').addEventListener('input', (e) => {
+        document.getElementById('keyColorHex').textContent = e.target.value.toUpperCase();
+      });
+      document.getElementById('toggleOuterBounds').addEventListener('change', renderGridLines);
+
+      document.getElementById('playDurationSelect').addEventListener('change', validateDurationRule);
+      document.getElementById('loopCountSelect').addEventListener('change', validateDurationRule);
+      document.getElementById('startIndexInput').addEventListener('change', () => {
+        if (state.videoLoaded && !document.getElementById('workspaceSection').classList.contains('hidden')) {
+          const startIndex = parseInt(document.getElementById('startIndexInput').value, 10) || 1;
+          state.generatedEmojis.forEach((item, idx) => {
+            item.fileNum = String(startIndex + idx).padStart(2, '0');
+          });
+          renderEmojiCards();
+        }
+      });
+
+      document.getElementById('zoomSlider').addEventListener('input', (e) => {
+        const val = e.target.value;
+        document.getElementById('zoomValue').textContent = `${val}%`;
+        document.getElementById('gridOverlayContainer').style.transform = `scale(${val / 100})`;
+      });
+
+      // Video Upload & Drop Zone
+      const dropZone = document.getElementById('dropZone');
+      const videoInput = document.getElementById('videoInput');
+      videoInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleVideoUpload(e.target.files[0]);
+      });
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-orange-400', 'bg-orange-500/5');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-orange-400', 'bg-orange-500/5');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-orange-400', 'bg-orange-500/5');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleVideoUpload(e.dataTransfer.files[0]);
+      });
+
+      // Video Playback Controls
+      const video = document.getElementById('uploadedVideo');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const seekSlider = document.getElementById('seekSlider');
+      const seekTimeText = document.getElementById('seekTimeText');
+
+      playPauseBtn.addEventListener('click', () => {
+        if (!state.videoLoaded) return;
+        if (video.paused) {
+          video.play();
+          document.getElementById('playPauseText').textContent = '⏸ 暫停';
+        } else {
+          video.pause();
+          document.getElementById('playPauseText').textContent = '▶ 播放';
+        }
+      });
+
+      const syncSeekUI = () => {
+        if (!state.videoLoaded) return;
+        const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+        seekSlider.value = current.toFixed(2);
+        seekTimeText.textContent = `${current.toFixed(2)}s`;
+      };
+
+      const handleSeekInput = () => {
+        if (!state.videoLoaded) return;
+        const targetTime = parseFloat(seekSlider.value) || 0;
+        if (!video.paused) {
+          video.pause();
+          document.getElementById('playPauseText').textContent = '▶ 播放';
+        }
+        video.currentTime = targetTime;
+        seekTimeText.textContent = `${targetTime.toFixed(2)}s`;
+      };
+
+      video.addEventListener('timeupdate', syncSeekUI);
+      video.addEventListener('seeked', syncSeekUI);
+      video.addEventListener('pause', () => {
+        document.getElementById('playPauseText').textContent = '▶ 播放';
+      });
+      video.addEventListener('play', () => {
+        document.getElementById('playPauseText').textContent = '⏸ 暫停';
+      });
+      seekSlider.addEventListener('input', handleSeekInput);
+      seekSlider.addEventListener('change', handleSeekInput);
+
+      // Eyedropper
+      document.getElementById('eyedropperBtn').addEventListener('click', () => {
+        if (!state.videoLoaded) {
+          showToast('請先上傳 MP4 影片！');
+          return;
+        }
+        state.eyedropperActive = !state.eyedropperActive;
+        const btn = document.getElementById('eyedropperBtn');
+        const gridLayer = document.getElementById('gridLinesLayer');
+        if (state.eyedropperActive) {
+          video.pause();
+          document.getElementById('playPauseText').textContent = '▶ 播放';
+          btn.textContent = '請點擊畫面吸色…';
+          btn.classList.add('bg-[#6F5849]', 'text-white', 'border-white', 'ring-2', 'ring-emerald-400/60');
+          video.classList.add('eyedropper-active');
+          gridLayer.style.pointerEvents = 'none';
+          showToast('請直接點擊影片中的綠色背景區域吸取顏色');
+        } else {
+          btn.textContent = '吸取背景色';
+          btn.classList.remove('bg-[#6F5849]', 'text-white', 'border-white', 'ring-2', 'ring-emerald-400/60');
+          video.classList.remove('eyedropper-active');
+          gridLayer.style.pointerEvents = 'auto';
+        }
+      });
+
+      video.addEventListener('click', (e) => {
+        if (!state.eyedropperActive || !state.videoLoaded) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const rect = video.getBoundingClientRect();
+        const relX = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        const relY = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+
+        const c = document.createElement('canvas');
+        c.width = video.videoWidth;
+        c.height = video.videoHeight;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(video, 0, 0, c.width, c.height);
+        const px = Math.min(c.width - 1, Math.max(0, Math.floor(relX * c.width)));
+        const py = Math.min(c.height - 1, Math.max(0, Math.floor(relY * c.height)));
+        const p = ctx.getImageData(px, py, 1, 1).data;
+        const hex = '#' + [p[0], p[1], p[2]].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+        document.getElementById('keyColorPicker').value = hex;
+        document.getElementById('keyColorHex').textContent = hex;
+
+        state.eyedropperActive = false;
+        const btn = document.getElementById('eyedropperBtn');
+        btn.textContent = '吸取背景色';
+        btn.classList.remove('bg-[#6F5849]', 'text-white', 'border-white', 'ring-2', 'ring-emerald-400/60');
+        video.classList.remove('eyedropper-active');
+        document.getElementById('gridLinesLayer').style.pointerEvents = 'auto';
+        showToast(`已吸取背景色：${hex}`);
+      });
+
+      validateDurationRule();
+      updateGeminiPromptPreview();
+      updateFlowPromptPreview();
+    }
+
+    function checkLibraries() {
+      const missing = [];
+      if (typeof JSZip === 'undefined') missing.push('JSZip');
+      if (typeof pako === 'undefined') missing.push('Pako.js');
+      if (typeof UPNG === 'undefined') missing.push('UPNG.js');
+      if (missing.length > 0) {
+        document.getElementById('cdnErrorBanner').classList.remove('hidden');
+        document.getElementById('cdnErrorDetail').textContent = `缺少以下函式庫：${missing.join('、')}，請確認網路連線後重新整理頁面。`;
+      }
+    }
+
+    function updateSourceVisibility() {
+      const isTextOnly = state.mode === '純文字大字';
+      const sec = document.getElementById('sourceSection');
+      const hint = document.getElementById('sourceDisabledHint');
+      if (isTextOnly) {
+        sec.classList.add('opacity-40', 'pointer-events-none');
+        hint.classList.remove('hidden');
+      } else {
+        sec.classList.remove('opacity-40', 'pointer-events-none');
+        hint.classList.add('hidden');
+      }
+    }
+
+    function updatePhraseCountBadge() {
+      const raw = document.getElementById('phrasesInput').value.trim();
+      const items = raw ? raw.split(/[、,，\n]+/).map(s => s.trim()).filter(Boolean) : [];
+      const badge = document.getElementById('phraseCountBadge');
+      const colorClass = items.length === 40 ? 'text-emerald-400' : 'text-orange-300';
+      badge.className = `text-xs font-semibold ${colorClass}`;
+      badge.textContent = `(已填 ${items.length} / 40 句)`;
+    }
+
+    function renderButtons(containerId, items, activeValue, colorTheme, onClick) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      const activeStyles = {
+        orange: 'bg-orange-500 text-white border-white shadow-lg shadow-orange-500/25',
+        green: 'bg-line text-white border-transparent shadow-lg shadow-line/20',
+        blue: 'bg-blue-600 text-white border-white shadow-lg shadow-blue-600/25',
+        sourceBlue: 'bg-blue-600 text-white border-blue-500 shadow-lg shadow-blue-600/25',
+        pink: 'bg-pink-600 text-white border-white shadow-lg shadow-pink-600/25',
+        purple: 'bg-purple-600 text-white border-white shadow-lg shadow-purple-600/25'
+      };
+      items.forEach((item) => {
+        const isActive = item === activeValue;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = item;
+        let resolvedTheme = colorTheme;
+        if (colorTheme === 'source') resolvedTheme = item === '自訂角色' ? 'sourceBlue' : 'green';
+        btn.className = isActive
+          ? `px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition ${activeStyles[resolvedTheme] || activeStyles.orange}`
+          : 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-[#F6EBCE] text-slate-300 border border-[#A78B71] hover:border-[#6F5849] hover:text-white transition';
+        btn.onclick = () => onClick(item);
+        container.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 4. Video Upload & Draggable 7x4 Grid Lines + Orange Outer Bounds
+    // =========================================================================
+    function handleVideoUpload(file) {
+      if (!file.type.startsWith('video/')) {
+        showToast('請上傳有效的 MP4 或 WebM 影片檔！');
+        return;
+      }
+      if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+      state.videoUrl = URL.createObjectURL(file);
+
+      const video = document.getElementById('uploadedVideo');
+      video.src = state.videoUrl;
+      video.load();
+
+      video.onloadedmetadata = () => {
+        state.videoLoaded = true;
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        const dur = video.duration || 0;
+
+        document.getElementById('uploadPromptUI').classList.add('hidden');
+        document.getElementById('uploadedPreviewUI').classList.remove('hidden');
+        document.getElementById('dropZone').classList.remove('cursor-pointer');
+
+        const seekSlider = document.getElementById('seekSlider');
+        seekSlider.max = dur.toFixed(2);
+        seekSlider.value = 0;
+        document.getElementById('seekTimeText').textContent = '0.00s';
+
+        document.getElementById('videoMetaText').textContent =
+          `檔名：${file.name} ｜ 影片尺寸：${w} × ${h} px ｜ 時長：${dur.toFixed(2)} 秒 ｜ 單格輸出 180 × 180 px (8×5 共 40 張)`;
+
+        const warn = document.getElementById('videoWarning');
+        const ratio = w / h;
+        if (dur < 1.0 || ratio < 1.4 || ratio > 2.0) {
+          warn.classList.remove('hidden');
+          document.getElementById('videoWarningText').textContent =
+            `目前影片：${w} × ${h} px（比例 ${ratio.toFixed(2)}:1），時長 ${dur.toFixed(2)} 秒。建議使用 16:9 比例且時長 ≥ 1 秒的綠幕影片。`;
+        } else {
+          warn.classList.add('hidden');
+        }
+
+        syncProgressSteps('uploaded');
+        resetGridLines();
+        requestAnimationFrame(() => syncUploadCardHeight());
+        showToast('影片載入成功！可拖曳 7×4 格線與橘色外圍框對齊 40 格表情貼');
+      };
+    }
+
+    function resetGridLines() {
+      state.bounds = { left: 0.0, top: 0.0, right: 1.0, bottom: 1.0 };
+      state.gridX = [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8];
+      state.gridY = [1/5, 2/5, 3/5, 4/5];
+      renderGridLines();
+      syncUploadCardHeight();
+    }
+
+    function renderGridLines() {
+      const layer = document.getElementById('gridLinesLayer');
+      layer.innerHTML = '';
+      const showBounds = document.getElementById('toggleOuterBounds').checked;
+
+      state.gridX.forEach((pct, i) => {
+        const line = document.createElement('div');
+        line.className = 'grid-line-v';
+        line.style.left = `${pct * 100}%`;
+        makeLineDraggable(line, 'x', i);
+        layer.appendChild(line);
+      });
+
+      state.gridY.forEach((pct, i) => {
+        const line = document.createElement('div');
+        line.className = 'grid-line-h';
+        line.style.top = `${pct * 100}%`;
+        makeLineDraggable(line, 'y', i);
+        layer.appendChild(line);
+      });
+
+      if (showBounds) {
+        const bLeft = document.createElement('div');
+        bLeft.className = 'grid-bound-v';
+        bLeft.style.left = `${state.bounds.left * 100}%`;
+        makeBoundDraggable(bLeft, 'left');
+        layer.appendChild(bLeft);
+
+        const bRight = document.createElement('div');
+        bRight.className = 'grid-bound-v';
+        bRight.style.left = `${state.bounds.right * 100}%`;
+        makeBoundDraggable(bRight, 'right');
+        layer.appendChild(bRight);
+
+        const bTop = document.createElement('div');
+        bTop.className = 'grid-bound-h';
+        bTop.style.top = `${state.bounds.top * 100}%`;
+        makeBoundDraggable(bTop, 'top');
+        layer.appendChild(bTop);
+
+        const bBottom = document.createElement('div');
+        bBottom.className = 'grid-bound-h';
+        bBottom.style.top = `${state.bounds.bottom * 100}%`;
+        makeBoundDraggable(bBottom, 'bottom');
+        layer.appendChild(bBottom);
+      }
+    }
+
+    function makeLineDraggable(el, axis, index) {
+      const onStart = (eStart) => {
+        eStart.preventDefault();
+        eStart.stopPropagation();
+        const rect = document.getElementById('gridLinesLayer').getBoundingClientRect();
+        const onMove = (eMove) => {
+          const clientX = eMove.touches ? eMove.touches[0].clientX : eMove.clientX;
+          const clientY = eMove.touches ? eMove.touches[0].clientY : eMove.clientY;
+          if (axis === 'x') {
+            let pct = (clientX - rect.left) / rect.width;
+            const min = index === 0 ? state.bounds.left + 0.03 : state.gridX[index - 1] + 0.03;
+            const max = index === state.gridX.length - 1 ? state.bounds.right - 0.03 : state.gridX[index + 1] - 0.03;
+            pct = Math.max(min, Math.min(max, pct));
+            state.gridX[index] = pct;
+            el.style.left = `${pct * 100}%`;
+          } else {
+            let pct = (clientY - rect.top) / rect.height;
+            const min = index === 0 ? state.bounds.top + 0.04 : state.gridY[index - 1] + 0.04;
+            const max = index === state.gridY.length - 1 ? state.bounds.bottom - 0.04 : state.gridY[index + 1] - 0.04;
+            pct = Math.max(min, Math.min(max, pct));
+            state.gridY[index] = pct;
+            el.style.top = `${pct * 100}%`;
+          }
+        };
+        const onEnd = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onEnd);
+          window.removeEventListener('touchmove', onMove);
+          window.removeEventListener('touchend', onEnd);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onEnd);
+      };
+      el.addEventListener('mousedown', onStart);
+      el.addEventListener('touchstart', onStart, { passive: false });
+    }
+
+    function makeBoundDraggable(el, edge) {
+      const onStart = (eStart) => {
+        eStart.preventDefault();
+        eStart.stopPropagation();
+        const rect = document.getElementById('gridLinesLayer').getBoundingClientRect();
+        const onMove = (eMove) => {
+          const clientX = eMove.touches ? eMove.touches[0].clientX : eMove.clientX;
+          const clientY = eMove.touches ? eMove.touches[0].clientY : eMove.clientY;
+          if (edge === 'left') {
+            const pct = Math.max(0, Math.min(state.gridX[0] - 0.03, (clientX - rect.left) / rect.width));
+            state.bounds.left = pct;
+            el.style.left = `${pct * 100}%`;
+          } else if (edge === 'right') {
+            const pct = Math.min(1, Math.max(state.gridX[state.gridX.length - 1] + 0.03, (clientX - rect.left) / rect.width));
+            state.bounds.right = pct;
+            el.style.left = `${pct * 100}%`;
+          } else if (edge === 'top') {
+            const pct = Math.max(0, Math.min(state.gridY[0] - 0.04, (clientY - rect.top) / rect.height));
+            state.bounds.top = pct;
+            el.style.top = `${pct * 100}%`;
+          } else if (edge === 'bottom') {
+            const pct = Math.min(1, Math.max(state.gridY[state.gridY.length - 1] + 0.04, (clientY - rect.top) / rect.height));
+            state.bounds.bottom = pct;
+            el.style.top = `${pct * 100}%`;
+          }
+        };
+        const onEnd = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onEnd);
+          window.removeEventListener('touchmove', onMove);
+          window.removeEventListener('touchend', onEnd);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onEnd);
+      };
+      el.addEventListener('mousedown', onStart);
+      el.addEventListener('touchstart', onStart, { passive: false });
+    }
+
+    async function openWorkspaceAndScroll() {
+      if (!state.videoLoaded) {
+        showToast('請先上傳 MP4 影片！');
+        return;
+      }
+      document.getElementById('workspaceSection').classList.remove('hidden');
+      syncProgressSteps('workspace');
+      document.getElementById('workspaceSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      await previewStaticCut40();
+    }
+
+    function resetToUploadView() {
+      if (state.isProcessing) {
+        showToast('正在轉檔產生 APNG，請等待完成後再重新上傳');
+        return;
+      }
+
+      if (Array.isArray(state.generatedEmojis)) {
+        state.generatedEmojis.forEach((s) => {
+          if (s && s.url && typeof s.url === 'string' && s.url.startsWith('blob:')) {
+            URL.revokeObjectURL(s.url);
+          }
+        });
+      }
+      state.generatedEmojis = [];
+      state.tabIndex = 0;
+
+      const workspaceSection = document.getElementById('workspaceSection');
+      if (workspaceSection) workspaceSection.classList.add('hidden');
+      const emojisGrid = document.getElementById('emojisGrid');
+      if (emojisGrid) emojisGrid.innerHTML = '';
+
+      const progressContainer = document.getElementById('progressContainer');
+      if (progressContainer) progressContainer.classList.add('hidden');
+      setProgress(0, '準備處理中...');
+
+      state.eyedropperActive = false;
+      const eyedropperBtn = document.getElementById('eyedropperBtn');
+      const video = document.getElementById('uploadedVideo');
+      const gridLayer = document.getElementById('gridLinesLayer');
+      if (eyedropperBtn) {
+        eyedropperBtn.textContent = '吸取背景色';
+        eyedropperBtn.classList.remove('bg-[#6F5849]', 'text-white', 'border-white', 'ring-2', 'ring-emerald-400/60');
+      }
+      if (video) {
+        video.pause();
+        video.classList.remove('eyedropper-active');
+      }
+      const playPauseText = document.getElementById('playPauseText');
+      if (playPauseText) playPauseText.textContent = '▶ 播放';
+      if (gridLayer) gridLayer.style.pointerEvents = 'auto';
+
+      syncProgressSteps('uploaded');
+      resetGridLines();
+      if (typeof syncUploadCardHeight === 'function') {
+        syncUploadCardHeight();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('已清除預覽工作區，您可重新微調格線或更換影片');
+    }
+
+    // =========================================================================
+    // 5. LINE Animated Emoji Spec Validation & Canvas / UPNG Processing (8×5 = 40)
+    // =========================================================================
+    function validateDurationRule() {
+      const playSec = parseInt(document.getElementById('playDurationSelect').value, 10) || 1;
+      const loops = parseInt(document.getElementById('loopCountSelect').value, 10) || 1;
+      const total = playSec * loops;
+      const badge = document.getElementById('durationRuleBadge');
+      const genBtn = document.getElementById('generateApngBtn');
+
+      if (total > 4) {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-red-500/15 border border-red-400/50 text-red-300 self-start';
+        badge.innerHTML = `<span>⚠ 總播放時間：${playSec} 秒 × ${loops} 次 = ${total} 秒（超過 LINE 4 秒上限，請調降）</span>`;
+        genBtn.disabled = true;
+        return false;
+      } else {
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 self-start';
+        badge.innerHTML = `<span>✓ 總播放時間：${playSec} 秒 × ${loops} 次 = ${total} 秒（符合 LINE ≤ 4 秒規範）</span>`;
+        genBtn.disabled = false;
+        return true;
+      }
+    }
+
+    function toggleAutoCenter() {
+      state.isAutoCentered = !state.isAutoCentered;
+      const btn = document.getElementById('autoCenterBtn');
+      if (state.isAutoCentered) {
+        btn.textContent = '✓ 已自動置中與統一比例';
+        btn.classList.remove('bg-[#A78B71]', 'hover:bg-[#6F5849]');
+        btn.classList.add('bg-[#6F5849]', 'hover:bg-[#A78B71]');
+      } else {
+        btn.textContent = '全部自動置中';
+        btn.classList.remove('bg-[#6F5849]', 'hover:bg-[#A78B71]');
+        btn.classList.add('bg-[#A78B71]', 'hover:bg-[#6F5849]');
+      }
+      if (!document.getElementById('workspaceSection').classList.contains('hidden') && state.videoLoaded) {
+        previewStaticCut40();
+      }
+      showToast(state.isAutoCentered ? '已開啟全組統一比例自動置中（上限 1.45×、保留 10px 安全邊距）' : '已關閉自動置中');
+    }
+
+    function computeUnifiedPackScale(rawCells, targetW, targetH, safePadding = 10, maxBoostRatio = 1.45) {
+      const availW = targetW - safePadding * 2;
+      const availH = targetH - safePadding * 2;
+      let minAllowedPackScale = Infinity;
+      let maxBaseScale = 0;
+
+      rawCells.forEach(({ canvas, bbox }) => {
+        const baseScale = Math.min(availW / canvas.width, availH / canvas.height);
+        if (baseScale > maxBaseScale) maxBaseScale = baseScale;
+        if (bbox && bbox.valid) {
+          const fitScale = Math.min(availW / bbox.contentW, availH / bbox.contentH);
+          if (fitScale < minAllowedPackScale) minAllowedPackScale = fitScale;
+        }
+      });
+
+      if (Number.isFinite(minAllowedPackScale) && maxBaseScale > 0) {
+        return Math.min(minAllowedPackScale, maxBaseScale * maxBoostRatio);
+      }
+      return null;
+    }
+
+    async function previewStaticCut40() {
+      if (!state.videoLoaded || state.isProcessing) return;
+
+      const video = document.getElementById('uploadedVideo');
+      const startIndex = parseInt(document.getElementById('startIndexInput').value, 10) || 1;
+      const enableKey = document.getElementById('enableChromaKey').checked;
+      const keyRgb = hexToRgb(document.getElementById('keyColorPicker').value);
+      const tolerance = parseInt(document.getElementById('toleranceSlider').value, 10);
+      const smoothness = parseInt(document.getElementById('smoothnessSlider').value, 10);
+      const enableDespill = document.getElementById('enableDespill').checked;
+
+      const xBounds = [state.bounds.left, ...state.gridX, state.bounds.right];
+      const yBounds = [state.bounds.top, ...state.gridY, state.bounds.bottom];
+      const TARGET_W = 180;
+      const TARGET_H = 180;
+      const SAFE_PADDING = 10;
+      const AVAIL_W = TARGET_W - SAFE_PADDING * 2;
+      const AVAIL_H = TARGET_H - SAFE_PADDING * 2;
+
+      video.pause();
+      document.getElementById('playPauseText').textContent = '▶ 播放';
+
+      const fullCanvas = document.createElement('canvas');
+      fullCanvas.width = video.videoWidth;
+      fullCanvas.height = video.videoHeight;
+      const fullCtx = fullCanvas.getContext('2d', { willReadFrequently: true });
+      fullCtx.drawImage(video, 0, 0, fullCanvas.width, fullCanvas.height);
+
+      if (enableKey) {
+        applyChromaKey(fullCanvas, keyRgb, tolerance, smoothness, enableDespill);
+      }
+
+      const rawCells = [];
+      // 5 rows × 8 columns = 40 emojis
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sx = xBounds[c] * fullCanvas.width;
+          const sy = yBounds[r] * fullCanvas.height;
+          const sw = Math.max(1, (xBounds[c + 1] - xBounds[c]) * fullCanvas.width);
+          const sh = Math.max(1, (yBounds[r + 1] - yBounds[r]) * fullCanvas.height);
+
+          const rawCell = document.createElement('canvas');
+          rawCell.width = Math.round(sw);
+          rawCell.height = Math.round(sh);
+          rawCell.getContext('2d').drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, rawCell.width, rawCell.height);
+          const bbox = getCleanBoundingBox(rawCell);
+          rawCells.push({ canvas: rawCell, bbox });
+        }
+      }
+
+      const unifiedScale = state.isAutoCentered
+        ? computeUnifiedPackScale(rawCells, TARGET_W, TARGET_H, SAFE_PADDING, 1.45)
+        : null;
+
+      state.generatedEmojis.forEach(s => { if (s.url && s.url.startsWith('blob:')) URL.revokeObjectURL(s.url); });
+      state.generatedEmojis = [];
+
+      rawCells.forEach(({ canvas, bbox }, idx) => {
+        let outCanvas;
+        if (state.isAutoCentered && bbox && bbox.valid && unifiedScale) {
+          const cellMaxScale = Math.min(AVAIL_W / bbox.contentW, AVAIL_H / bbox.contentH);
+          const appliedScale = Math.min(unifiedScale, cellMaxScale);
+          const drawW = Math.max(1, Math.round(bbox.contentW * appliedScale));
+          const drawH = Math.max(1, Math.round(bbox.contentH * appliedScale));
+          const dx = Math.round((TARGET_W - drawW) / 2);
+          const dy = Math.round((TARGET_H - drawH) / 2);
+
+          outCanvas = document.createElement('canvas');
+          outCanvas.width = TARGET_W;
+          outCanvas.height = TARGET_H;
+          const oCtx = outCanvas.getContext('2d');
+          oCtx.imageSmoothingEnabled = true;
+          oCtx.imageSmoothingQuality = 'high';
+          oCtx.drawImage(canvas, bbox.minX, bbox.minY, bbox.contentW, bbox.contentH, dx, dy, drawW, drawH);
+        } else {
+          outCanvas = fitCanvasContain(canvas, TARGET_W, TARGET_H, SAFE_PADDING);
+        }
+
+        const dataUrl = outCanvas.toDataURL('image/png');
+        const fileNum = String(startIndex + idx).padStart(2, '0');
+        state.generatedEmojis.push({
+          fileNum,
+          url: dataUrl,
+          blob: null,
+          sizeKB: null,
+          isPreviewOnly: true,
+          firstFrameCanvas: outCanvas
+        });
+      });
+
+      renderEmojiCards();
+      showToast('已更新 40 格去背預覽！確認滿意後可點選「開始轉檔產生 40 張 APNG」');
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const num = parseInt(clean, 16);
+      return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    }
+
+    function applyChromaKey(canvas, keyRgb, tolerance, smoothness, enableDespill) {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imgData.data;
+      const kr = keyRgb.r, kg = keyRgb.g, kb = keyRgb.b;
+      const threshold = tolerance * 0.5;
+      const feather = Math.max(1, smoothness);
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const maxRB = Math.max(r, b);
+        const greenExcess = g - maxRB;
+
+        const dist = Math.sqrt((r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2);
+        if ((g > 90 && greenExcess > threshold) || dist < threshold) {
+          data[i + 3] = 0;
+        } else if (smoothness > 0 && ((g > 70 && greenExcess > threshold - feather) || dist < threshold + feather)) {
+          const factor = (threshold - greenExcess) / feather;
+          data[i + 3] = Math.round(data[i + 3] * Math.max(0, Math.min(1, factor)));
+        }
+
+        if (enableDespill && data[i + 3] > 0 && g > maxRB) {
+          data[i + 1] = Math.round((maxRB + g) * 0.5);
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function getCleanBoundingBox(canvas) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const mask = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        if (data[i * 4 + 3] > 128) mask[i] = 1;
+      }
+
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (!mask[y * w + x]) continue;
+          let neighbors = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= h) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= w || (dx === 0 && dy === 0)) continue;
+              if (mask[ny * w + nx]) neighbors++;
+            }
+          }
+          if (neighbors >= 2) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < minX || maxY < minY) return { valid: false };
+      minX = Math.max(0, minX - 2);
+      minY = Math.max(0, minY - 2);
+      maxX = Math.min(w - 1, maxX + 2);
+      maxY = Math.min(h - 1, maxY + 2);
+      return { minX, minY, maxX, maxY, contentW: maxX - minX + 1, contentH: maxY - minY + 1, valid: true };
+    }
+
+    function fitCanvasContain(sourceCanvas, targetW, targetH, paddingPx = 10) {
+      const out = document.createElement('canvas');
+      out.width = targetW;
+      out.height = targetH;
+      const ctx = out.getContext('2d');
+      const availW = Math.max(1, targetW - paddingPx * 2);
+      const availH = Math.max(1, targetH - paddingPx * 2);
+      const scale = Math.min(availW / sourceCanvas.width, availH / sourceCanvas.height);
+      const drawW = Math.max(1, Math.round(sourceCanvas.width * scale));
+      const drawH = Math.max(1, Math.round(sourceCanvas.height * scale));
+      const dx = Math.round((targetW - drawW) / 2);
+      const dy = Math.round((targetH - drawH) / 2);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(sourceCanvas, dx, dy, drawW, drawH);
+      return out;
+    }
+
+    function seekVideoTo(video, time) {
+      return new Promise((resolve) => {
+        const onSeeked = () => {
+          video.removeEventListener('seeked', onSeeked);
+          resolve();
+        };
+        video.addEventListener('seeked', onSeeked);
+        video.currentTime = time;
+      });
+    }
+
+    function setProgress(pct, label) {
+      const progressBar = document.getElementById('progressBar');
+      const progressPercent = document.getElementById('progressPercent');
+      const progressLabel = document.getElementById('progressLabel');
+      const clamped = Math.min(100, Math.max(0, Math.round(pct)));
+
+      if (progressBar) progressBar.style.width = `${clamped}%`;
+      if (progressPercent) progressPercent.textContent = `${clamped}%`;
+      if (progressLabel) progressLabel.textContent = label;
+    }
+
+    function encodeApngUnder300KB(framesRgba, width, height, initialCnum, delays) {
+      const MAX_BYTES = 300 * 1024;
+      const fallbackSteps = [initialCnum, 256, 128, 64, 32];
+      const tried = new Set();
+      let lastBuffer = null;
+
+      for (const cnum of fallbackSteps) {
+        if (tried.has(cnum)) continue;
+        tried.add(cnum);
+        const buf = UPNG.encode(framesRgba, width, height, cnum, delays);
+        lastBuffer = buf;
+        if (buf.byteLength <= MAX_BYTES) {
+          return buf;
+        }
+      }
+      return lastBuffer;
+    }
+
+    async function generateAllAnimatedEmojis() {
+      if (!state.videoLoaded || state.isProcessing) return;
+      if (!validateDurationRule()) return;
+      if (typeof UPNG === 'undefined') {
+        showToast('UPNG.js 尚未載入完成，請稍後再試');
+        return;
+      }
+
+      const video = document.getElementById('uploadedVideo');
+      const startSec = Math.max(0, parseFloat(document.getElementById('captureStartInput').value) || 0);
+      const playSec = parseInt(document.getElementById('playDurationSelect').value, 10) || 2;
+      const frameCount = parseInt(document.getElementById('frameCountSlider').value, 10) || 10;
+      const cnum = parseInt(document.getElementById('colorNumSelect').value, 10);
+      const startIndex = parseInt(document.getElementById('startIndexInput').value, 10) || 1;
+
+      const enableKey = document.getElementById('enableChromaKey').checked;
+      const keyRgb = hexToRgb(document.getElementById('keyColorPicker').value);
+      const tolerance = parseInt(document.getElementById('toleranceSlider').value, 10);
+      const smoothness = parseInt(document.getElementById('smoothnessSlider').value, 10);
+      const enableDespill = document.getElementById('enableDespill').checked;
+
+      const xBounds = [state.bounds.left, ...state.gridX, state.bounds.right];
+      const yBounds = [state.bounds.top, ...state.gridY, state.bounds.bottom];
+      const TARGET_W = 180;
+      const TARGET_H = 180;
+      const SAFE_PADDING = 10;
+      const AVAIL_W = TARGET_W - SAFE_PADDING * 2;
+      const AVAIL_H = TARGET_H - SAFE_PADDING * 2;
+      const delayMs = Math.round((playSec * 1000) / frameCount);
+      const delays = Array(frameCount).fill(delayMs);
+
+      state.isProcessing = true;
+      document.getElementById('generateApngBtn').disabled = true;
+      document.getElementById('progressContainer').classList.remove('hidden');
+      state.generatedEmojis.forEach(s => { if (s.url && s.url.startsWith('blob:')) URL.revokeObjectURL(s.url); });
+      state.generatedEmojis = [];
+      document.getElementById('emojisGrid').innerHTML = '';
+
+      try {
+        video.pause();
+        const fullCanvas = document.createElement('canvas');
+        fullCanvas.width = video.videoWidth;
+        fullCanvas.height = video.videoHeight;
+        const fullCtx = fullCanvas.getContext('2d', { willReadFrequently: true });
+
+        const frameRawCells = Array.from({ length: frameCount }, () => []);
+
+        const endLimit = Math.min(video.duration, startSec + playSec);
+        const span = Math.max(0.1, endLimit - startSec);
+
+        for (let f = 0; f < frameCount; f++) {
+          const t = Math.min(video.duration - 0.01, startSec + (f / Math.max(1, frameCount - 1)) * span);
+          setProgress((f / frameCount) * 50, `擷取與去背影格 ${f + 1} / ${frameCount} (${t.toFixed(2)}s)...`);
+          await seekVideoTo(video, t);
+
+          fullCtx.drawImage(video, 0, 0, fullCanvas.width, fullCanvas.height);
+          if (enableKey) {
+            applyChromaKey(fullCanvas, keyRgb, tolerance, smoothness, enableDespill);
+          }
+
+          for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 8; c++) {
+              const sx = xBounds[c] * fullCanvas.width;
+              const sy = yBounds[r] * fullCanvas.height;
+              const sw = Math.max(1, (xBounds[c + 1] - xBounds[c]) * fullCanvas.width);
+              const sh = Math.max(1, (yBounds[r + 1] - yBounds[r]) * fullCanvas.height);
+
+              const rawCell = document.createElement('canvas');
+              rawCell.width = Math.round(sw);
+              rawCell.height = Math.round(sh);
+              rawCell.getContext('2d').drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, rawCell.width, rawCell.height);
+              const bbox = getCleanBoundingBox(rawCell);
+              frameRawCells[f].push({ canvas: rawCell, bbox });
+            }
+          }
+        }
+
+        // Cross-frame temporal union bounding box for all 40 cells
+        const unionBoxes = Array.from({ length: 40 }, (_, idx) => {
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          let valid = false;
+          for (let f = 0; f < frameCount; f++) {
+            const bbox = frameRawCells[f][idx]?.bbox;
+            if (bbox && bbox.valid) {
+              valid = true;
+              if (bbox.minX < minX) minX = bbox.minX;
+              if (bbox.minY < minY) minY = bbox.minY;
+              if (bbox.maxX > maxX) maxX = bbox.maxX;
+              if (bbox.maxY > maxY) maxY = bbox.maxY;
+            }
+          }
+          if (!valid) {
+            const sampleCanvas = frameRawCells[0][idx].canvas;
+            return {
+              valid: false,
+              minX: 0,
+              minY: 0,
+              contentW: sampleCanvas.width,
+              contentH: sampleCanvas.height
+            };
+          }
+          return {
+            valid: true,
+            minX,
+            minY,
+            maxX,
+            maxY,
+            contentW: Math.max(1, maxX - minX + 1),
+            contentH: Math.max(1, maxY - minY + 1)
+          };
+        });
+
+        const unionCellsForScale = unionBoxes.map((bbox, idx) => ({
+          canvas: frameRawCells[0][idx].canvas,
+          bbox
+        }));
+
+        const unifiedScale = state.isAutoCentered
+          ? computeUnifiedPackScale(unionCellsForScale, TARGET_W, TARGET_H, SAFE_PADDING, 1.45)
+          : null;
+
+        const emojiLayouts = unionBoxes.map((bbox, idx) => {
+          const sampleCanvas = frameRawCells[0][idx].canvas;
+          if (state.isAutoCentered && bbox.valid && unifiedScale) {
+            const cellMaxScale = Math.min(AVAIL_W / bbox.contentW, AVAIL_H / bbox.contentH);
+            const appliedScale = Math.min(unifiedScale, cellMaxScale);
+            const drawW = Math.max(1, Math.round(bbox.contentW * appliedScale));
+            const drawH = Math.max(1, Math.round(bbox.contentH * appliedScale));
+            const dx = Math.round((TARGET_W - drawW) / 2);
+            const dy = Math.round((TARGET_H - drawH) / 2);
+            return {
+              sx: bbox.minX,
+              sy: bbox.minY,
+              sw: bbox.contentW,
+              sh: bbox.contentH,
+              dx,
+              dy,
+              drawW,
+              drawH
+            };
+          }
+
+          const scale = Math.min(AVAIL_W / sampleCanvas.width, AVAIL_H / sampleCanvas.height);
+          const drawW = Math.max(1, Math.round(sampleCanvas.width * scale));
+          const drawH = Math.max(1, Math.round(sampleCanvas.height * scale));
+          const dx = Math.round((TARGET_W - drawW) / 2);
+          const dy = Math.round((TARGET_H - drawH) / 2);
+          return {
+            sx: 0,
+            sy: 0,
+            sw: sampleCanvas.width,
+            sh: sampleCanvas.height,
+            dx,
+            dy,
+            drawW,
+            drawH
+          };
+        });
+
+        const cellFrames = Array.from({ length: 40 }, () => []);
+        const firstFrameCanvases = [];
+
+        for (let f = 0; f < frameCount; f++) {
+          for (let idx = 0; idx < 40; idx++) {
+            const { canvas } = frameRawCells[f][idx];
+            const layout = emojiLayouts[idx];
+            const finalCell = document.createElement('canvas');
+            finalCell.width = TARGET_W;
+            finalCell.height = TARGET_H;
+            const oCtx = finalCell.getContext('2d');
+            oCtx.imageSmoothingEnabled = true;
+            oCtx.imageSmoothingQuality = 'high';
+            oCtx.drawImage(
+              canvas,
+              layout.sx,
+              layout.sy,
+              layout.sw,
+              layout.sh,
+              layout.dx,
+              layout.dy,
+              layout.drawW,
+              layout.drawH
+            );
+
+            if (f === 0) firstFrameCanvases[idx] = finalCell;
+            const rgba = finalCell.getContext('2d').getImageData(0, 0, TARGET_W, TARGET_H).data.buffer;
+            cellFrames[idx].push(rgba);
+          }
+        }
+
+        for (let i = 0; i < 40; i++) {
+          setProgress(55 + ((i + 1) / 40) * 45, `正在編碼 APNG 表情貼 ${i + 1} / 40...`);
+          await new Promise(r => setTimeout(r, 0));
+
+          const apngBuffer = encodeApngUnder300KB(cellFrames[i], TARGET_W, TARGET_H, cnum, delays);
+          const blob = new Blob([apngBuffer], { type: 'image/png' });
+          const url = URL.createObjectURL(blob);
+          const sizeKB = Math.round(blob.size / 1024);
+          const fileNum = String(startIndex + i).padStart(2, '0');
+
+          state.generatedEmojis.push({
+            fileNum,
+            url,
+            blob,
+            sizeKB,
+            isPreviewOnly: false,
+            firstFrameCanvas: firstFrameCanvases[i]
+          });
+        }
+
+        renderEmojiCards();
+        setProgress(100, '全部 40 張動態 APNG 表情貼轉檔完成！');
+        syncProgressSteps('apng_done');
+        showToast('成功產生 40 張透明動態 APNG 表情貼（180×180 px）！');
+      } catch (err) {
+        console.error(err);
+        showToast(`轉檔發生錯誤：${err.message}`);
+      } finally {
+        state.isProcessing = false;
+        validateDurationRule();
+      }
+    }
+
+    function renderEmojiCards() {
+      const grid = document.getElementById('emojisGrid');
+      grid.innerHTML = '';
+
+      const startIndex = parseInt(document.getElementById('startIndexInput').value, 10) || 1;
+      const activeTabNum = String(startIndex + state.tabIndex).padStart(2, '0');
+      const activeTabBadge = document.getElementById('activeTabBadge');
+      if (activeTabBadge) activeTabBadge.textContent = `#${activeTabNum}`;
+
+      state.generatedEmojis.forEach((item, idx) => {
+        const isPreview = Boolean(item.isPreviewOnly);
+        const isOverLimit = !isPreview && item.sizeKB >= 300;
+        const badgeClass = isPreview
+          ? 'bg-slate-900/85 text-sky-300'
+          : isOverLimit
+            ? 'bg-red-600 text-white'
+            : 'bg-slate-900/85 text-emerald-300';
+        const badgeText = isPreview ? '預覽' : `${isOverLimit ? '超標 ' : ''}${item.sizeKB} KB`;
+        const isTab = state.tabIndex === idx;
+
+        const card = document.createElement('div');
+        card.className = isTab
+          ? 'bg-surface-input rounded-xl border border-[#6F5849] p-2.5 flex flex-col gap-2 shadow-md shadow-[#6F5849]/10'
+          : 'bg-surface-input rounded-xl border border-[#A78B71] p-2.5 flex flex-col gap-2';
+
+        const preview = document.createElement('div');
+        preview.className = 'checkerboard rounded-lg overflow-hidden aspect-square flex items-center justify-center border border-[#A78B71] relative';
+        preview.innerHTML = `
+          <span class="absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded ${badgeClass}">
+            ${badgeText}
+          </span>
+          <img src="${item.url}" alt="APNG Emoji ${item.fileNum}" class="max-w-full max-h-full object-contain" />
+        `;
+
+        const meta = document.createElement('div');
+        meta.className = 'flex items-center justify-between text-[11px]';
+        meta.innerHTML = `
+          <span class="font-mono font-bold text-slate-300">${item.fileNum}.png <span class="text-[10px] font-normal text-slate-500">180²</span></span>
+          <a href="${item.url}" download="${item.fileNum}.png" class="text-sky-400 hover:underline font-medium">下載</a>
+        `;
+
+        const tabBtn = document.createElement('button');
+        tabBtn.type = 'button';
+        tabBtn.textContent = isTab ? '✓ Tab 封面' : '設為 Tab';
+        tabBtn.className = isTab
+          ? 'w-full py-1 rounded-md text-[11px] font-bold bg-[#6F5849] text-white transition'
+          : 'w-full py-1 rounded-md text-[11px] font-medium bg-surface-card text-slate-400 border border-[#A78B71] hover:text-white hover:border-[#6F5849] transition';
+        tabBtn.onclick = () => {
+          state.tabIndex = idx;
+          renderEmojiCards();
+          showToast(`已設定 ${item.fileNum}.png 為 Tab 標籤圖 (96×74 px)`);
+        };
+
+        card.appendChild(preview);
+        card.appendChild(meta);
+        card.appendChild(tabBtn);
+        grid.appendChild(card);
+      });
+    }
+
+    async function downloadAllZip() {
+      if (!state.generatedEmojis.length) {
+        showToast('請先產生 40 張動態 APNG 表情貼後再下載 ZIP！');
+        return;
+      }
+      if (state.generatedEmojis[0].isPreviewOnly) {
+        showToast('目前為靜態預覽，請先點擊「開始轉檔產生 40 張 APNG」！');
+        return;
+      }
+      if (typeof JSZip === 'undefined') {
+        showToast('JSZip 載入中，請稍後再試');
+        return;
+      }
+
+      const zip = new JSZip();
+      state.generatedEmojis.forEach((s) => {
+        if (s.blob) zip.file(`${s.fileNum}.png`, s.blob);
+      });
+
+      // LINE Animated Emoji requires tab.png (96 × 74 px), no main.png needed
+      const tabItem = state.generatedEmojis[state.tabIndex] || state.generatedEmojis[0];
+      if (tabItem && tabItem.firstFrameCanvas) {
+        const tc = fitCanvasContain(tabItem.firstFrameCanvas, 96, 74, 4);
+        zip.file('tab.png', tc.toDataURL('image/png').split(',')[1], { base64: true });
+      }
+
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `line_animated_emojis_${Date.now()}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      syncProgressSteps('zip_done');
+      showToast('已開始下載完整動態表情貼 ZIP（40 張 180×180 APNG + 96×74 tab.png）！');
+    }
+
+    // =========================================================================
+    // 6. Dual-Tab AI Prompt Master (8×5 / 40 Emojis + Google Flow)
+    // =========================================================================
+    function switchPromptTab(tab) {
+      const isGemini = tab === 'gemini';
+      document.getElementById('promptPanelGemini').classList.toggle('hidden', !isGemini);
+      document.getElementById('promptPanelFlow').classList.toggle('hidden', isGemini);
+
+      document.getElementById('promptTabGemini').className = isGemini
+        ? 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#A78B71] text-white transition shadow-md'
+        : 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition';
+      document.getElementById('promptTabFlow').className = !isGemini
+        ? 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#6F5849] text-white transition shadow-md'
+        : 'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 hover:text-white transition';
+    }
+
+    function getGeminiPromptData() {
+      const rawPhrases = document.getElementById('phrasesInput').value.trim();
+      const phrases = rawPhrases || (state.theme === '自訂內容' ? '請輸入 40 句自訂表情貼短語' : THEMES[state.theme].phrases);
+      const customChar = document.getElementById('customCharacterInput').value.trim();
+      const charText = state.mode === '純文字大字'
+        ? '純高張力藝術文字設計（不出現任何人物或動物角色）'
+        : state.source === '參考上傳圖'
+          ? '參考我上傳的角色圖片（嚴格維持五官、髮型、服裝與特徵一致）'
+          : `使用自訂角色：${customChar || '可愛原創吉祥物角色'}`;
+      const paletteInfo = PALETTES[state.palette];
+      const styleDesc = STYLES[state.style];
+
+      const modeRule = state.mode === '主角 + 文字'
+        ? '單格內角色＋簡短大字合計佔滿約 70%～80% 面積（主角約 60%、粗體短字約 40%），文字緊貼角色側邊或上方且不可遮臉，四周預留充足動態彈跳綠幕緩衝區。'
+        : state.mode === '只要主角'
+          ? '純角色動態表情貼底圖，不顯示任何文字或對話框，單格僅包含單一角色本體並佔滿約 75%～80% 面積。'
+          : '純文字大字動態表情貼底圖，不顯示角色，高張力肥厚 Pop Art 藝術字佔滿單格約 75%～80% 面積。';
+
+      const englishModeRule = state.mode === '主角 + 文字'
+        ? 'Each emoji cell (character + short bold text combined) fills 70%-80% of its cell area with tight composition (character ~60%, bold text ~40%, text never covering the face), leaving clean green breathing room for animation.'
+        : state.mode === '只要主角'
+          ? 'Character-only expression emoji with ZERO text or speech bubbles; a single character body fills 75%-80% of its cell area.'
+          : 'Typography-only emoji with NO character; bold chunky Pop Art lettering fills 75%-80% of its cell area.';
+
+      const plainText = `✅ 40 格動態表情貼底圖集｜Gemini Prompt 建議 (16:9 防裁切版)
+請${charText}生成一張包含 40 個不同動作與表情的動態表情貼底圖集，不要使用任何 emoji 表情符號。
+
+[佈局與防裁切設定 - 專為 Google Flow 8×5 動態優化]
+- 畫幅比例：強制使用 16:9 寬螢幕橫向比例（推薦 2560 × 1440 px，非 1:1 正方形）。
+- 佈局結構：精確佈局為 5 橫排 (Rows) × 8 直欄 (Columns)，共 40 格（後續輸出為 180 × 180 px LINE 動態表情貼規範）。
+- 外圍安全邊距：整張 8×5 表情貼的外圈四周（尤其是上下兩排）必須保留 10%～15% 的純 #00FF00 綠幕安全邊距 (Safe Margin)，防止送進 Google Flow 轉動態影片時上下角色或文字被裁切。
+- 強制中心與格內緩衝：每格主角與文字重心位於該格物理中心，相鄰格之間保留清楚綠色間隔，避免動態跳躍時互相撞擊。
+
+[嚴格禁忌]
+- 無物理格線：絕對禁止出現任何單元格框線、分隔線、網格線或編號文字。
+- 純淨綠幕：背景必須為 100% 均勻純亮綠色 (#00FF00)，無漸層、無投影陰影、無環境反光。
+- 文字與符號限制：每一組 40 張內不能有重複用語；用語需呼應對應格表情動作；不可包含【】符號或任何表情符號。
+- 色彩安全規範：${paletteInfo.desc} 嚴禁使用綠色、青色、萊姆色、藍綠色與純黑色（深色改用深暖褐色或深鐵灰）。
+- 字體與雙層描邊：採用極度肥厚飽滿的圓潤手寫體或 Pop Art 圓體字（嚴禁細線條字體）；主體與文字外圍具備「粗深色內框＋平滑白色貼紙切邊外框」。
+
+[視覺與創意設定]
+- 排版比例：${modeRule}
+- 配色風格：【${state.palette}】
+- 畫風選擇：【${styleDesc}】
+- 內容模式：【${state.mode}】
+${state.mode !== '只要主角' ? `- 主題短語（共 40 句）：【${phrases}】\n` : '- 主題短語：【純主角模式，不顯示任何文字】\n'}- 表情動作參考（8×5 順序）：
+【${state.expressions}】
+
+[English Prompt Enhancement]
+A 16:9 widescreen sprite sheet of 40 distinct LINE animated emoji base frames arranged in a strict 8 columns by 5 rows grid (8x5 layout, 2560x1440 px). Flat solid pure chroma key green background (#00FF00) with zero gradients, zero drop shadows, and NO grid lines or dividing borders. Leave a generous 10%-15% pure #00FF00 green safe margin around all four outer edges (especially top and bottom rows) so characters will never be cropped when animated in Google Flow. ${englishModeRule} Color palette: ${paletteInfo.en} Style: ${state.style}. Chunky puffy rounded hand-drawn or Pop Art typography with thick strokes (NO thin fonts), bold dark outline with smooth outer white die-cut sticker border.`;
+
+      return { plainText, phrases, charText, styleDesc, modeRule, paletteInfo };
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function updateGeminiPromptPreview() {
+      const { phrases, charText, styleDesc, modeRule, paletteInfo } = getGeminiPromptData();
+      const phraseLineHtml = state.mode === '只要主角'
+        ? `• 主題短語：<span class="prompt-tag">【純主角模式，不顯示任何文字】</span>`
+        : `• 主題短語（40 句）：<span class="prompt-tag">【${escapeHtml(phrases)}】</span>`;
+
+      document.getElementById('promptPreviewGemini').innerHTML =
+`<span class="prompt-blue">請</span><span class="prompt-tag">${escapeHtml(charText)}</span><span class="prompt-blue">生成一張包含 40 個不同動作與表情的動態表情貼底圖集，不要使用任何 emoji 表情符號。</span>
+
+<span class="text-white font-bold">[佈局與防裁切設定 - 專為 Google Flow 8×5 動態優化]</span>
+• 畫幅比例：<span class="prompt-blue">強制使用 16:9 寬螢幕橫向比例（推薦 2560 × 1440 px，非 1:1 正方形）。</span>
+• 外圍安全邊距：<span class="prompt-tag">四周外圈必須保留 10%～15% 純 #00FF00 綠幕安全邊距 (Safe Margin)</span>
+• 佈局結構：<span class="prompt-blue">5 橫排 × 8 直欄，共 40 格（後續輸出為 180 × 180 px LINE 動態表情貼規範），無格線、無陰影。</span>
+
+<span class="text-white font-bold">[色彩與字體防呆規範]</span>
+• 色彩安全規範：<span class="prompt-blue">${escapeHtml(paletteInfo.desc)} 嚴禁綠色、青色、萊姆色、藍綠色與純黑色。</span>
+• 雙層描邊與字型：<span class="prompt-blue">肥厚飽滿 Pop Art / 圓潤手寫字型（嚴禁細線），外圍具備「粗深色內框＋平滑白色貼紙切邊」。</span>
+
+<span class="text-white font-bold">[創意設定]</span>
+• 排版比例：<span class="prompt-blue">${escapeHtml(modeRule)}</span>
+• 配色風格：<span class="prompt-tag">【${escapeHtml(state.palette)}】</span>
+• 畫風選擇：<span class="prompt-tag">【${escapeHtml(styleDesc)}】</span>
+• 內容模式：<span class="prompt-tag">【${escapeHtml(state.mode)}】</span>
+${phraseLineHtml}
+• 表情動作參考（8×5 順序）：
+<span class="prompt-tag">【${escapeHtml(state.expressions)}】</span>`;
+    }
+
+    function getFlowPromptText() {
+      const motionDesc = MOTIONS[state.motion];
+      return `Animate all 40 emojis in this 8 columns by 5 rows (8x5) sprite sheet grid simultaneously with ${motionDesc}. Static locked-off tripod camera, ZERO zoom, ZERO pan, ZERO tilt, ZERO camera movement, ZERO perspective shift. Keep the exact 8x5 grid layout completely fixed and stationary. Each character and its bold text must perform a smooth seamless looping micro-animation strictly centered inside its own invisible cell with zero cross-cell bleeding, zero overlap with neighbors, and zero text distortion. Maintain a completely flat, uniform pure chroma key green background (#00FF00) with zero shadows, zero lighting flicker, zero gradients, and no cropping at the top or bottom edges.
+
+[8x5 Cell Action Reference]
+${state.expressions}`;
+    }
+
+    function updateFlowPromptPreview() {
+      document.getElementById('promptPreviewFlow').textContent = getFlowPromptText();
+    }
+
+    function copyGeminiPrompt() {
+      copyTextToClipboard(getGeminiPromptData().plainText, '已複製 Gemini 16:9 (8×5) 底圖 Prompt！');
+      const btn = document.getElementById('copyGeminiBtn');
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<span>✓ 已複製！前往 Gemini 生底圖</span>';
+      btn.classList.replace('bg-[#A78B71]', 'bg-[#6F5849]');
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+        btn.classList.replace('bg-[#6F5849]', 'bg-[#A78B71]');
+      }, 2500);
+    }
+
+    function copyFlowPrompt() {
+      copyTextToClipboard(getFlowPromptText(), '已複製 Google Flow 8×5 固定鏡頭 Prompt！');
+      const btn = document.getElementById('copyFlowBtn');
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<span>✓ 已複製！前往 Google Flow</span>';
+      btn.classList.remove('bg-[#A78B71]', 'hover:bg-[#6F5849]', 'text-slate-900');
+      btn.classList.add('bg-[#6F5849]', 'text-white');
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+        btn.classList.remove('bg-[#6F5849]', 'text-white');
+        btn.classList.add('bg-[#A78B71]', 'hover:bg-[#6F5849]', 'text-slate-900');
+      }, 2500);
+    }
+
+    function copyFixPrompt(type) {
+      const fixes = {
+        margin: '請維持相同的角色與 40 個表情貼內容，但改用 16:9 寬螢幕比例（2560 × 1440 px）嚴格排列為 8 欄 × 5 列共 40 格，並在整張圖的上下左右外圈四周留出 12%～15% 的純 #00FF00 綠幕安全邊距，確保轉成動態影片時上下排角色不會被裁切。',
+        camera: 'Static locked-off camera, zero zoom, zero pan, zero tilt, zero camera movement. Keep all 40 emojis strictly centered inside their own cells in the fixed 8x5 grid with seamless looping micro-animations. Uniform pure #00FF00 green screen background, no cropping at top or bottom edges.',
+        spill: '請加厚每一張表情貼與文字最外圈的純白色圓滑貼紙外框（die-cut border），清除任何綠色或青色環境反光，並維持完全均勻無陰影的 #00FF00 綠幕背景。'
+      };
+      copyTextToClipboard(fixes[type], '已複製修正指令！');
+    }
+
+    function copyTextToClipboard(text, message) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(message);
+      } catch (e) {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
